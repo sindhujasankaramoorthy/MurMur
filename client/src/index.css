@@ -1,0 +1,57 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Slate Blue, Lavender, Cloud, White default theme */
+  --color-primary: #50638F;
+  --color-primary-hover: #42537A;
+  --color-secondary: #DCD5F7;
+  --color-secondary-soft: #EBE7FA;
+  --color-bg-light: #F1F0F6;
+  --color-surface-light: #FFFFFF;
+  --color-received-light: #EEEEF3;
+  --color-main-light: #292B35;
+  --color-muted-light: #858795;
+  --color-border-light: #E5E3ED;
+
+  /* Dark mode palette — lifted for readability */
+  --color-bg-dark: #1C2033;
+  --color-sidebar-dark: #232840;
+  --color-surface-dark: #2A3047;
+  --color-received-dark: #343D56;
+  --color-main-dark: #EEF0F8;
+  --color-muted-dark: #9EA5BF;
+  --color-border-dark: #3A4260;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-light);
+    color: var(--color-main-light);
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+  .dark body {
+    background-color: var(--color-bg-dark);
+    color: var(--color-main-dark);
+  }
+}
+
+/* Custom scrollbars for clean messaging aesthetic */
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #3A4260;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}

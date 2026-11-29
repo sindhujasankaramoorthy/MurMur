@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<body>
+<h2>API Test</h2>
+<button onclick="test()">Test Login API</button>
+<pre id="out">Click the button...</pre>
+<script>
+async function test() {
+  const out = document.getElementById('out');
+  out.textContent = 'Fetching...';
+  try {
+    const r = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: 'test', password: 'test' })
+    });
+    const d = await r.json();
+    out.textContent = 'STATUS: ' + r.status + '\n' + JSON.stringify(d, null, 2);
+  } catch(e) {
+    out.textContent = 'ERROR: ' + e.message + '\n' + e.toString();
+  }
+}
+</script>
+</body>
+</html>

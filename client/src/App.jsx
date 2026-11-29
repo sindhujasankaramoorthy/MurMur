@@ -1,0 +1,115 @@
+// client/src/App.jsx
+import React from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import Dashboard from "./pages/Dashboard";
+import Chat from "./pages/Chat";
+import Friends from "./pages/Friends";
+import Discover from "./pages/Discover";
+import FriendRequests from "./pages/FriendRequests";
+import Profile from "./pages/Profile";
+import Settings from "./pages/Settings";
+import { ThemeProvider } from "./context/ThemeContext";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { SocketProvider } from "./context/SocketContext";
+import { NotificationProvider } from "./context/NotificationContext";
+
+// Spinner shown while the JWT token is being verified on startup
+const AuthSpinner = () => (
+  <div className="flex h-screen w-screen items-center justify-center bg-light-bg dark:bg-dark-bg">
+    <span className="w-9 h-9 border-4 border-primary border-t-transparent rounded-full animate-spin" />
+  </div>
+);
+
+// Route wrapper for authenticated-only screens
+const ProtectedRoute = ({ children }) => {
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) return <AuthSpinner />;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return children;
+};
+
+// Route wrapper preventing authenticated users from visiting auth pages
+const PublicRoute = ({ children }) => {
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) return <AuthSpinner />;
+  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  return children;
+};
+
+const RootRedirect = () => {
+  const { isAuthenticated, isAuthLoading } = useAuth();
+  if (isAuthLoading) return <AuthSpinner />;
+  return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />;
+};
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route
+        path="/login"
+        element={
+          <PublicRoute>
+            <Login />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/register"
+        element={
+          <PublicRoute>
+            <Register />
+          </PublicRoute>
+        }
+      />
+      <Route
+        path="/forgot-password"
+        element={
+          <PublicRoute>
+            <ForgotPassword />
+          </PublicRoute>
+        }
+      />
+
+      {/* Protected Dashboard Shell with nested routes */}
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute>
+            <Dashboard />
+          </ProtectedRoute>
+        }
+      >
+        <Route index element={<Chat />} />
+        <Route path="chat" element={<Chat />} />
+        <Route path="friends" element={<Friends />} />
+        <Route path="discover" element={<Discover />} />
+        <Route path="requests" element={<FriendRequests />} />
+        <Route path="profile" element={<Profile />} />
+        <Route path="settings" element={<Settings />} />
+      </Route>
+
+      {/* Default fallback route */}
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="*" element={<RootRedirect />} />
+    </Routes>
+  );
+}
+
+function App() {
+  return (
+    <ThemeProvider>
+      <AuthProvider>
+        <SocketProvider>
+          <NotificationProvider>
+            <AppRoutes />
+          </NotificationProvider>
+        </SocketProvider>
+      </AuthProvider>
+    </ThemeProvider>
+  );
+}
+
+export default App;
