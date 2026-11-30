@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "murmur-server",
   "version": "1.0.0",
   "description": "MurMur backend API — Node.js + Express + MongoDB",
@@ -17,6 +17,9 @@
     "jsonwebtoken": "^9.0.2",
     "mongoose": "^8.4.1",
     "multer": "^2.5.0",
+    "nodemailer": "^10.6.2",
+    "passport": "^0.7.0",
+    "passport-google-oauth20": "^2.0.0",
     "socket.io": "^4.8.4"
   },
   "devDependencies": {

@@ -28,9 +28,18 @@ const userSchema = new mongoose.Schema(
     },
     password: {
       type: String,
-      required: [true, "Password is required"],
       minlength: [6, "Password must be at least 6 characters"],
       select: false   // never returned in queries by default
+    },
+    googleId: {
+      type: String,
+      unique: true,
+      sparse: true
+    },
+    authMethod: {
+      type: String,
+      enum: ["email", "google"],
+      default: "email"
     },
     profilePicture: {
       type: String,
@@ -41,9 +50,18 @@ const userSchema = new mongoose.Schema(
       default: "",
       maxlength: [160, "Bio cannot exceed 160 characters"]
     },
+    birthdate: {
+      type: Date,
+      default: null
+    },
     isOnline: {
       type: Boolean,
       default: false
+    },
+    qrToken: {
+      type: String,
+      unique: true,
+      sparse: true   // allows multiple null values while keeping uniqueness on set values
     },
     privacy: {
       onlineStatus:    { type: String, enum: ["everyone", "friends", "nobody"], default: "everyone" },
@@ -59,9 +77,9 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// Hash password before saving when it has been modified
+// Hash password before saving when it has been modified (skip for Google-only accounts)
 userSchema.pre("save", async function (next) {
-  if (!this.isModified("password")) return next();
+  if (!this.isModified("password") || !this.password) return next();
   const salt = await bcrypt.genSalt(12);
   this.password = await bcrypt.hash(this.password, salt);
   next();

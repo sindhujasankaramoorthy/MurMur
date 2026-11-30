@@ -2,10 +2,11 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   Search, X, Sparkles, Compass, ArrowRight, Clock, Trash2,
-  UserPlus, UserCheck, Loader2, Users, Check
+  UserPlus, UserCheck, Loader2, Users, Check, ScanLine
 } from "lucide-react";
 import Avatar from "../components/Avatar";
 import UserProfileModal from "../components/UserProfileModal";
+import QRScannerModal from "../components/QRScannerModal";
 import { useChat } from "../context/ChatContext";
 import api from "../api/client";
 
@@ -18,6 +19,7 @@ const Discover = () => {
   const [page, setPage]                         = useState(1);
   const [hasMore, setHasMore]                   = useState(true);
   const [selectedUser, setSelectedUser]         = useState(null);
+  const [showQRScanner, setShowQRScanner]       = useState(false);
   const [pendingActions, setPendingActions]     = useState({}); // userId → 'sending'|'sent'|'error'
 
   // Recently searched: store normalized user objects in localStorage
@@ -133,15 +135,26 @@ const Discover = () => {
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8">
+      {/* QR Scanner Modal */}
+      {showQRScanner && <QRScannerModal onClose={() => setShowQRScanner(false)} />}
+
       {/* Header */}
       <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <div className="p-2 rounded-xl bg-primary/10 text-primary">
-            <Compass className="w-5 h-5" />
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <div className="p-2 rounded-xl bg-primary/10 text-primary">
+              <Compass className="w-5 h-5" />
+            </div>
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-light-main dark:text-dark-main">
+              Discover People
+            </h1>
           </div>
-          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-light-main dark:text-dark-main">
-            Discover People
-          </h1>
+          <button
+            onClick={() => setShowQRScanner(true)}
+            className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-primary/10 dark:bg-primary/20 hover:bg-primary/20 dark:hover:bg-primary/30 border border-primary/20 text-xs font-bold text-primary transition-colors flex-shrink-0"
+          >
+            <ScanLine className="w-4 h-4" /> Scan QR
+          </button>
         </div>
         <p className="text-xs md:text-sm text-light-muted dark:text-dark-muted">
           Find and connect with other MurMur members

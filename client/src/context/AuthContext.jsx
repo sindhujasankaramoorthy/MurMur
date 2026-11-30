@@ -10,10 +10,9 @@ const mapBackendUser = (user) => ({
   displayName: user.displayName,
   username: user.username,
   email: user.email,
-  // fall back to a placeholder avatar until profile-picture upload is added
-  avatar: user.profilePicture ||
-    "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=240&auto=format&fit=crop&q=80",
+  avatar: user.profilePicture || "",
   bio: user.bio || "",
+  birthdate: user.birthdate || null,
   status: user.isOnline ? "online" : "offline",
   statusMessage: user.isOnline ? "Active now" : "Offline",
   joinedDate: user.createdAt
@@ -106,26 +105,44 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // ── register ──────────────────────────────────────────────────────────────────
-  const register = async ({ fullName, username, email, password, termsAccepted }) => {
+  // ── initRegistration — step 1: validate + send OTP ───────────────────────────
+  const initRegistration = async ({ fullName, username, email, password, termsAccepted }) => {
     if (!termsAccepted) {
       return { success: false, error: "You must accept the Terms and Conditions to register." };
     }
 
-    const cleanUsername = username.startsWith("@")
-      ? username.slice(1).trim()
-      : username.trim();
+    const cleanUsername = username.startsWith("@") ? username.slice(1).trim() : username.trim();
 
     try {
-      const data = await api.post("/auth/register", {
+      const data = await api.post("/auth/register/init", {
         displayName: fullName.trim(),
-        username: cleanUsername.toLowerCase(),
-        email: email.trim().toLowerCase(),
+        username:    cleanUsername.toLowerCase(),
+        email:       email.trim().toLowerCase(),
         password
       });
+      // Persist session token so OTP page survives a refresh
+      sessionStorage.setItem("pingup-reg-session", data.sessionToken);
+      sessionStorage.setItem("pingup-reg-email",   email.trim().toLowerCase());
+      return {
+        success:      true,
+        sessionToken: data.sessionToken,
+        maskedEmail:  data.maskedEmail,
+        expiresAt:    data.expiresAt
+      };
+    } catch (err) {
+      return { success: false, error: err.message || "Registration failed. Please try again." };
+    }
+  };
+
+  // ── verifyOTP — step 2: check code, create account, log in ───────────────────
+  const verifyOTP = async ({ sessionToken, otp }) => {
+    try {
+      const data = await api.post("/auth/register/verify-otp", { sessionToken, otp });
 
       const mapped = mapBackendUser(data.user);
       persistAuth(mapped, data.token);
+      sessionStorage.removeItem("pingup-reg-session");
+      sessionStorage.removeItem("pingup-reg-email");
 
       setAuthUser(mapped);
       setIsAuthenticated(true);
@@ -133,9 +150,50 @@ export const AuthProvider = ({ children }) => {
       return { success: true, user: mapped };
     } catch (err) {
       return {
-        success: false,
-        error: err.message || "Registration failed. Please try again."
+        success:      false,
+        error:        err.message || "Verification failed.",
+        expired:      err.expired,
+        locked:       err.locked,
+        attemptsLeft: err.attemptsLeft
       };
+    }
+  };
+
+  // ── resendOTP — regenerate + resend OTP ───────────────────────────────────────
+  const resendOTP = async ({ sessionToken }) => {
+    try {
+      const data = await api.post("/auth/register/resend-otp", { sessionToken });
+      return { success: true, expiresAt: data.expiresAt };
+    } catch (err) {
+      return { success: false, error: err.message || "Resend failed. Please try again." };
+    }
+  };
+
+  // ── register (kept for backwards compat — now redirects to initRegistration) ──
+  const register = initRegistration;
+
+  // ── updateProfile — update displayName, bio, birthdate, avatar ───────────────
+  const updateProfile = async (formData) => {
+    try {
+      const token = localStorage.getItem("murmur-token");
+      const response = await fetch(
+        (import.meta.env.VITE_API_URL || "/api") + "/users/me",
+        {
+          method:  "PATCH",
+          headers: { Authorization: `Bearer ${token}` },
+          body:    formData   // FormData — browser sets Content-Type with boundary
+        }
+      );
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || "Update failed.");
+
+      const mapped = mapBackendUser(data.user);
+      setAuthUser(mapped);
+      localStorage.setItem("murmur-auth-user", JSON.stringify(mapped));
+      localStorage.setItem("murmur-profile",   JSON.stringify(mapped));
+      return { success: true, user: mapped };
+    } catch (err) {
+      return { success: false, error: err.message || "Could not update profile." };
     }
   };
 
@@ -168,6 +226,10 @@ export const AuthProvider = ({ children }) => {
         isAuthLoading,
         login,
         register,
+        initRegistration,
+        verifyOTP,
+        resendOTP,
+        updateProfile,
         logout,
         forgotPassword
       }}

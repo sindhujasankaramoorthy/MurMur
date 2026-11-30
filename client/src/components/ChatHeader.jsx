@@ -1,12 +1,14 @@
 // client/src/components/ChatHeader.jsx
 import React, { useState, useRef, useEffect } from "react";
 import {
-  ArrowLeft, MoreVertical, Palette, Shield, Trash2, X,
-  AlertTriangle, Image, FileText, Download, Film, Lock
+  ArrowLeft, MoreVertical, Palette, Trash2, X,
+  AlertTriangle, Image, FileText, Download, Film, Lock, Phone, Video, Search
 } from "lucide-react";
 import Avatar from "./Avatar";
 import MediaLightbox from "./MediaLightbox";
+import ChatSearch from "./ChatSearch";
 import { useChat } from "../context/ChatContext";
+import { useCall } from "../context/CallContext";
 
 const formatBytes = (b) => {
   if (!b) return "";
@@ -21,7 +23,9 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
   const [lightbox, setLightbox]           = useState(null);
   const [showMenu, setShowMenu]           = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  const [showSearch, setShowSearch]       = useState(false);
   const { clearChat, activeConversationId, typingIndicators, messages } = useChat();
+  const { startCall, activeCall } = useCall();
   const menuRef = useRef(null);
 
   const mediaImages = (messages[activeConversationId] || []).filter((m) => m.type === "image" && m.mediaUrl);
@@ -47,6 +51,17 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
   }, [showInfoPanel]);
 
   const closeInfo = () => { setShowInfoPanel(false); setInfoTab("info"); };
+
+  const navigateToMessage = (messageId) => {
+    if (!messageId) return;
+    const el = document.querySelector(`[data-message-id="${messageId}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    el.animate(
+      [{ backgroundColor: "rgba(99,102,241,0.3)" }, { backgroundColor: "transparent" }],
+      { duration: 1400, easing: "ease-out" }
+    );
+  };
 
   if (!participant) return null;
 
@@ -97,6 +112,39 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
 
         {/* Right */}
         <div className="flex items-center gap-0.5 flex-shrink-0">
+          {/* Search */}
+          <button
+            onClick={() => setShowSearch((v) => !v)}
+            className={`p-2 rounded-xl transition-colors ${
+              showSearch
+                ? "bg-primary/15 text-primary"
+                : "text-light-muted dark:text-dark-muted hover:text-primary hover:bg-light-bg dark:hover:bg-dark-bg"
+            }`}
+            title="Search"
+          >
+            <Search className="w-5 h-5" />
+          </button>
+
+          {/* Voice call button */}
+          <button
+            onClick={() => startCall(participant.id, participant.displayName, participant.avatar, "voice")}
+            disabled={!!activeCall}
+            className="p-2 rounded-xl text-light-muted dark:text-dark-muted hover:text-emerald-500 hover:bg-light-bg dark:hover:bg-dark-bg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Voice Call"
+          >
+            <Phone className="w-5 h-5" />
+          </button>
+
+          {/* Video call button */}
+          <button
+            onClick={() => startCall(participant.id, participant.displayName, participant.avatar, "video")}
+            disabled={!!activeCall}
+            className="p-2 rounded-xl text-light-muted dark:text-dark-muted hover:text-indigo-400 hover:bg-light-bg dark:hover:bg-dark-bg transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+            title="Video Call"
+          >
+            <Video className="w-5 h-5" />
+          </button>
+
           {onToggleThemeCustomizer && (
             <button
               onClick={onToggleThemeCustomizer}
@@ -141,6 +189,15 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
           </div>
         </div>
       </div>
+
+      {/* ── Chat Search bar ─────────────────────────────────────────── */}
+      {showSearch && (
+        <ChatSearch
+          conversationId={activeConversationId}
+          onNavigate={(messageId) => navigateToMessage(messageId)}
+          onClose={() => setShowSearch(false)}
+        />
+      )}
 
       {/* ── Info Panel — bottom sheet on mobile, centered modal on desktop ── */}
       {showInfoPanel && (

@@ -7,10 +7,14 @@ import {
   Calendar,
   Sparkles,
   Check,
-  LogOut
+  LogOut,
+  Trash2,
+  QrCode
 } from "lucide-react";
 import Avatar from "../components/Avatar";
 import EditProfileModal from "../components/EditProfileModal";
+import DeleteAccountModal from "../components/DeleteAccountModal";
+import QRCodeModal from "../components/QRCodeModal";
 import { useChat } from "../context/ChatContext";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -20,8 +24,10 @@ const Profile = () => {
   const { logout } = useAuth();
   const navigate = useNavigate();
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [toastMessage, setToastMessage] = useState("");
+  const [isModalOpen, setIsModalOpen]           = useState(false);
+  const [showDeleteModal, setShowDeleteModal]   = useState(false);
+  const [showQRModal, setShowQRModal]           = useState(false);
+  const [toastMessage, setToastMessage]         = useState("");
 
   const handleSaveProfile = (updatedData) => {
     updateProfile(updatedData);
@@ -105,14 +111,23 @@ const Profile = () => {
               </button>
             </div>
 
-            {/* Edit Profile Action Button */}
-            <button
-              onClick={() => setIsModalOpen(true)}
-              className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-all transform active:scale-95 self-start sm:self-auto"
-            >
-              <Edit3 className="w-4 h-4" />
-              <span>Edit Profile</span>
-            </button>
+            {/* Action buttons */}
+            <div className="flex items-center gap-2 self-start sm:self-auto">
+              <button
+                onClick={() => setShowQRModal(true)}
+                className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-light-bg dark:bg-dark-sidebar hover:bg-primary/10 dark:hover:bg-primary/20 border border-light-border dark:border-dark-border text-xs font-bold text-primary shadow-soft transition-all transform active:scale-95"
+              >
+                <QrCode className="w-4 h-4" />
+                <span>My QR Code</span>
+              </button>
+              <button
+                onClick={() => setIsModalOpen(true)}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-all transform active:scale-95"
+              >
+                <Edit3 className="w-4 h-4" />
+                <span>Edit Profile</span>
+              </button>
+            </div>
           </div>
 
           {/* User Names & Status Message */}
@@ -210,6 +225,42 @@ const Profile = () => {
           </div>
         </div>
       </div>
+
+      {/* Danger Zone */}
+      <div className="p-6 rounded-3xl bg-light-surface dark:bg-dark-surface border border-rose-200 dark:border-rose-900/40 shadow-soft space-y-4">
+        <div className="flex items-center gap-2">
+          <Trash2 className="w-4 h-4 text-rose-500" />
+          <h3 className="text-base font-bold text-rose-500">Danger Zone</h3>
+        </div>
+        <div className="flex items-start justify-between gap-4 flex-wrap">
+          <div>
+            <p className="text-sm font-semibold text-light-main dark:text-dark-main">Delete Account</p>
+            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5 max-w-xs">
+              Permanently delete your account, all your data and uploaded media. This cannot be undone.
+            </p>
+          </div>
+          <button
+            onClick={() => setShowDeleteModal(true)}
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 transition-colors flex-shrink-0"
+          >
+            <Trash2 className="w-3.5 h-3.5" /> Delete Account
+          </button>
+        </div>
+      </div>
+
+      {/* QR Code Modal */}
+      {showQRModal && <QRCodeModal onClose={() => setShowQRModal(false)} />}
+
+      {/* Delete Account Modal */}
+      {showDeleteModal && (
+        <DeleteAccountModal
+          onClose={() => setShowDeleteModal(false)}
+          onDeleted={() => {
+            logout();
+            navigate("/login?deleted=true");
+          }}
+        />
+      )}
 
       {/* Edit Profile Modal Component */}
       <EditProfileModal

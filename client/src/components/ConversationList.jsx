@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import {
   Search, Pin, Image as ImageIcon, Mic, FileText, X,
-  MessageSquarePlus, Loader2, UserRound
+  MessageSquarePlus, Loader2, UserRound, Phone
 } from "lucide-react";
 import Avatar from "./Avatar";
 import { useChat } from "../context/ChatContext";
@@ -97,6 +97,14 @@ const ConversationList = ({ onSelectChat }) => {
       return (
         <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
           <FileText className="w-3.5 h-3.5 text-primary" /> {msg.fileName || "Document"}
+        </span>
+      );
+    }
+    if (msg.type === "call") {
+      const callType = msg.callData?.callType === "video" ? "Video call" : "Voice call";
+      return (
+        <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
+          <Phone className="w-3.5 h-3.5 text-primary" /> {callType}
         </span>
       );
     }

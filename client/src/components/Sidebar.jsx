@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { NavLink, useNavigate } from "react-router-dom";
 import {
   MessageSquare, Users, Compass, UserPlus, User,
-  Settings, Sun, Moon, LogOut, Bell
+  Settings, Sun, Moon, LogOut, Bell, PhoneCall
 } from "lucide-react";
 import Avatar from "./Avatar";
 import { useTheme } from "../context/ThemeContext";
@@ -27,6 +27,7 @@ const Sidebar = () => {
     { to: "/dashboard",          end: true, label: "Chats",    icon: MessageSquare, badge: totalUnread     },
     { to: "/dashboard/friends",             label: "Friends",  icon: Users,         badge: 0               },
     { to: "/dashboard/discover",            label: "Discover", icon: Compass,       badge: 0               },
+    { to: "/dashboard/calls",               label: "Calls",    icon: PhoneCall,     badge: 0               },
     { to: "/dashboard/requests",            label: "Requests", icon: UserPlus,      badge: pendingRequests  },
     { to: "/dashboard/profile",             label: "Profile",  icon: User,          badge: 0               },
     { to: "/dashboard/settings",            label: "Settings", icon: Settings,      badge: 0               },

@@ -11,10 +11,16 @@ import Discover from "./pages/Discover";
 import FriendRequests from "./pages/FriendRequests";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
+import CallHistory from "./pages/CallHistory";
+import ProfileSetup from "./pages/ProfileSetup";
+import GoogleCallback from "./pages/GoogleCallback";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
 import { NotificationProvider } from "./context/NotificationContext";
+import { CallProvider } from "./context/CallContext";
+import IncomingCallModal from "./components/IncomingCallModal";
+import ActiveCallScreen from "./components/ActiveCallScreen";
 
 // Spinner shown while the JWT token is being verified on startup
 const AuthSpinner = () => (
@@ -89,7 +95,21 @@ function AppRoutes() {
         <Route path="requests" element={<FriendRequests />} />
         <Route path="profile" element={<Profile />} />
         <Route path="settings" element={<Settings />} />
+        <Route path="calls" element={<CallHistory />} />
       </Route>
+
+      {/* Profile setup — shown once after first registration */}
+      <Route
+        path="/setup-profile"
+        element={
+          <ProtectedRoute>
+            <ProfileSetup />
+          </ProtectedRoute>
+        }
+      />
+
+      {/* Google OAuth redirect handler — public, handles its own auth */}
+      <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
       {/* Default fallback route */}
       <Route path="/" element={<RootRedirect />} />
@@ -103,9 +123,13 @@ function App() {
     <ThemeProvider>
       <AuthProvider>
         <SocketProvider>
-          <NotificationProvider>
-            <AppRoutes />
-          </NotificationProvider>
+          <CallProvider>
+            <NotificationProvider>
+              <AppRoutes />
+              <IncomingCallModal />
+              <ActiveCallScreen />
+            </NotificationProvider>
+          </CallProvider>
         </SocketProvider>
       </AuthProvider>
     </ThemeProvider>

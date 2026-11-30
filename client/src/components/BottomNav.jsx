@@ -1,7 +1,7 @@
 // client/src/components/BottomNav.jsx
 import React from "react";
 import { NavLink } from "react-router-dom";
-import { MessageSquare, Users, Compass, UserPlus, User } from "lucide-react";
+import { MessageSquare, Users, Compass, UserPlus, User, PhoneCall } from "lucide-react";
 import { useChat } from "../context/ChatContext";
 
 const BottomNav = () => {
@@ -12,7 +12,7 @@ const BottomNav = () => {
   const tabs = [
     { to: "/dashboard",          end: true, icon: MessageSquare, label: "Chats",    badge: totalUnread    },
     { to: "/dashboard/friends",             icon: Users,          label: "Friends",  badge: 0              },
-    { to: "/dashboard/discover",            icon: Compass,        label: "Discover", badge: 0              },
+    { to: "/dashboard/calls",               icon: PhoneCall,      label: "Calls",    badge: 0              },
     { to: "/dashboard/requests",            icon: UserPlus,       label: "Requests", badge: pendingRequests},
     { to: "/dashboard/profile",             icon: User,           label: "Profile",  badge: 0              },
   ];

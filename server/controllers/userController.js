@@ -1,4 +1,5 @@
 // server/controllers/userController.js
+import { v2 as cloudinary } from "cloudinary";
 import User from "../models/User.js";
 import FriendRequest from "../models/FriendRequest.js";
 
@@ -154,6 +155,100 @@ export const getUserProfile = async (req, res, next) => {
           ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
           : "Recently",
         friendshipStatus
+      }
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ── PATCH /api/users/me ───────────────────────────────────────────────────────
+// Update the authenticated user's own profile (displayName, bio, birthdate, avatar).
+export const updateProfile = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ success: false, message: "User not found." });
+
+    const { displayName, bio, birthdate } = req.body;
+
+    if (displayName !== undefined) {
+      const name = displayName.trim();
+      if (!name || name.length > 50) {
+        return res.status(400).json({ success: false, message: "Display name must be 1–50 characters." });
+      }
+      user.displayName = name;
+    }
+
+    if (bio !== undefined) {
+      if (bio.length > 160) {
+        return res.status(400).json({ success: false, message: "Bio cannot exceed 160 characters." });
+      }
+      user.bio = bio.trim();
+    }
+
+    if (birthdate !== undefined) {
+      if (birthdate === "" || birthdate === null) {
+        user.birthdate = null;
+      } else {
+        const d = new Date(birthdate);
+        if (isNaN(d.getTime())) {
+          return res.status(400).json({ success: false, message: "Invalid birthdate." });
+        }
+        // Must be in the past and at least 8 years ago
+        const minAge = new Date();
+        minAge.setFullYear(minAge.getFullYear() - 8);
+        if (d > minAge) {
+          return res.status(400).json({ success: false, message: "You must be at least 8 years old." });
+        }
+        user.birthdate = d;
+      }
+    }
+
+    // Avatar upload — only if a file was attached
+    if (req.file) {
+      const allowed = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
+      if (!allowed.includes(req.file.mimetype)) {
+        return res.status(400).json({ success: false, message: "Avatar must be a JPEG, PNG or WebP image." });
+      }
+      if (req.file.size > 5 * 1024 * 1024) {
+        return res.status(400).json({ success: false, message: "Avatar image must be under 5 MB." });
+      }
+
+      cloudinary.config({
+        cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+        api_key:    process.env.CLOUDINARY_API_KEY,
+        api_secret: process.env.CLOUDINARY_API_SECRET,
+        secure:     true
+      });
+
+      const b64 = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+      try {
+        const result = await cloudinary.uploader.upload(b64, {
+          folder:         "pingup/avatars",
+          resource_type:  "image",
+          transformation: [{ width: 400, height: 400, crop: "fill", gravity: "face" }]
+        });
+        user.profilePicture = result.secure_url;
+      } catch (cloudErr) {
+        return res.status(502).json({ success: false, message: "Avatar upload failed. Please try again." });
+      }
+    }
+
+    await user.save({ validateBeforeSave: true });
+
+    res.json({
+      success: true,
+      message: "Profile updated.",
+      user: {
+        _id:            user._id,
+        displayName:    user.displayName,
+        username:       user.username,
+        email:          user.email,
+        profilePicture: user.profilePicture,
+        bio:            user.bio,
+        birthdate:      user.birthdate,
+        isOnline:       user.isOnline,
+        createdAt:      user.createdAt
       }
     });
   } catch (err) {

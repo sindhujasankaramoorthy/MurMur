@@ -64,7 +64,8 @@ const mapMessage = (msg) => ({
     mediaUrl:    msg.replyTo.mediaUrl    || null
   } : null,
   editedAt:           msg.editedAt           || null,
-  deletedForEveryone: msg.deletedForEveryone || false
+  deletedForEveryone: msg.deletedForEveryone || false,
+  callData:           msg.callData           || null
 });
 
 const DEFAULT_AVATAR =
@@ -274,10 +275,13 @@ export const ChatProvider = ({ children, initialUser }) => {
     if (!socket) return;
 
     const handleNewMessage = (rawMsg) => {
-      const convId = rawMsg.conversationId?.toString();
+      const convId    = rawMsg.conversationId?.toString();
+      const myId      = currentUser?.id?.toString();
       if (!convId) return;
 
       const mapped = mapMessage(rawMsg);
+      const isActiveConv = convId === activeConversationIdRef.current;
+      const isMine = (rawMsg.sender?._id || rawMsg.sender)?.toString() === myId;
 
       setMessages((prev) => {
         const existing = prev[convId] || [];
@@ -291,7 +295,6 @@ export const ChatProvider = ({ children, initialUser }) => {
             return { ...prev, [convId]: updated };
           }
         }
-        // Deduplication by real ID
         if (existing.some((m) => m.id === mapped.id)) return prev;
         return { ...prev, [convId]: [...existing, mapped] };
       });
@@ -299,16 +302,57 @@ export const ChatProvider = ({ children, initialUser }) => {
       setConversations((prev) =>
         prev.map((c) => {
           if (c.id !== convId) return c;
-          const isActive = c.id === activeConversationIdRef.current;
           return {
             ...c,
-            unreadCount: isActive ? 0 : c.unreadCount + 1,
-            lastMessage: { text: rawMsg.content, type: rawMsg.messageType || "text", timestamp: mapped.timestamp },
+            unreadCount: isActiveConv ? 0 : c.unreadCount + 1,
+            lastMessage: {
+              text:      rawMsg.content || (rawMsg.messageType === "call" ? "📞 Call" : ""),
+              type:      rawMsg.messageType || "text",
+              timestamp: mapped.timestamp
+            },
             updatedAt:   mapped.timestamp,
             updatedAtMs: Date.now()
           };
         })
       );
+
+      // Emit delivery ack for messages from others (not my own messages)
+      if (!isMine && mapped.id && rawMsg.status !== "seen") {
+        socket?.emit("message_delivery_ack", { messageId: mapped.id, conversationId: convId });
+      }
+
+      // Auto-mark as seen if this conversation is currently open
+      if (!isMine && isActiveConv) {
+        socket?.emit("mark_message_seen", { conversationId: convId });
+      }
+    };
+
+    // Single message marked delivered
+    const handleMessageDelivered = ({ messageId, conversationId }) => {
+      const convId = conversationId?.toString();
+      if (!convId) return;
+      setMessages((prev) => ({
+        ...prev,
+        [convId]: (prev[convId] || []).map((m) =>
+          m.id === messageId && m.status === "sent" ? { ...m, status: "delivered" } : m
+        )
+      }));
+    };
+
+    // Bulk delivery (reconnect scenario) — array of { messageId, conversationId }
+    const handleMessagesDelivered = ({ deliveries }) => {
+      if (!Array.isArray(deliveries)) return;
+      setMessages((prev) => {
+        const next = { ...prev };
+        for (const { messageId, conversationId } of deliveries) {
+          const convId = conversationId?.toString();
+          if (!convId || !next[convId]) continue;
+          next[convId] = next[convId].map((m) =>
+            m.id === messageId && m.status === "sent" ? { ...m, status: "delivered" } : m
+          );
+        }
+        return next;
+      });
     };
 
     const handleMessageSeen = ({ conversationId }) => {
@@ -386,18 +430,22 @@ export const ChatProvider = ({ children, initialUser }) => {
       }
     };
 
-    socket.on("new_message",         handleNewMessage);
-    socket.on("message_seen",        handleMessageSeen);
-    socket.on("user_typing",         handleUserTyping);
-    socket.on("user_stopped_typing", handleUserStoppedTyping);
-    socket.on("friend_request",      handleFriendRequest);
-    socket.on("friend_accepted",     handleFriendAccepted);
-    socket.on("message_reaction",    handleMessageReaction);
-    socket.on("message_edited",      handleMessageEdited);
-    socket.on("message_deleted",     handleMessageDeleted);
+    socket.on("new_message",          handleNewMessage);
+    socket.on("message_delivered",    handleMessageDelivered);
+    socket.on("messages_delivered",   handleMessagesDelivered);
+    socket.on("message_seen",         handleMessageSeen);
+    socket.on("user_typing",          handleUserTyping);
+    socket.on("user_stopped_typing",  handleUserStoppedTyping);
+    socket.on("friend_request",       handleFriendRequest);
+    socket.on("friend_accepted",      handleFriendAccepted);
+    socket.on("message_reaction",     handleMessageReaction);
+    socket.on("message_edited",       handleMessageEdited);
+    socket.on("message_deleted",      handleMessageDeleted);
 
     return () => {
       socket.off("new_message",         handleNewMessage);
+      socket.off("message_delivered",   handleMessageDelivered);
+      socket.off("messages_delivered",  handleMessagesDelivered);
       socket.off("message_seen",        handleMessageSeen);
       socket.off("user_typing",         handleUserTyping);
       socket.off("user_stopped_typing", handleUserStoppedTyping);
@@ -407,7 +455,7 @@ export const ChatProvider = ({ children, initialUser }) => {
       socket.off("message_edited",      handleMessageEdited);
       socket.off("message_deleted",     handleMessageDeleted);
     };
-  }, [socket, loadFriends]);
+  }, [socket, loadFriends, currentUser?.id]);
 
   // Re-join active conversation room when socket reconnects
   useEffect(() => {

@@ -3,7 +3,8 @@ import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Check, CheckCheck, Play, Pause,
   FileText, Download, Trash2, X, Maximize2,
-  File, AlertCircle, Loader2, Mic, CornerUpLeft, Pencil, Ban
+  File, AlertCircle, Loader2, Mic, CornerUpLeft, Pencil, Ban,
+  Phone, Video, PhoneMissed, PhoneIncoming, PhoneOutgoing
 } from "lucide-react";
 import Avatar from "./Avatar";
 import MediaLightbox from "./MediaLightbox";
@@ -32,13 +33,17 @@ const fmtTime = (s) => {
   return `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
 };
 
+const SPEEDS = [1, 1.5, 2];
+
 const VoicePlayer = ({ message, isMe }) => {
   const audioRef = useRef(null);
-  const [isPlaying, setIsPlaying] = useState(false);
+  const [isPlaying,   setIsPlaying]   = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(
+  const [duration,    setDuration]    = useState(
     typeof message.voiceDuration === "number" ? message.voiceDuration : 0
   );
+  const [speedIdx, setSpeedIdx] = useState(0);  // index into SPEEDS
+  const speed = SPEEDS[speedIdx];
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -56,6 +61,12 @@ const VoicePlayer = ({ message, isMe }) => {
     };
   }, []);
 
+  // Apply speed change without restarting — preserves current position
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (audio) audio.playbackRate = speed;
+  }, [speed]);
+
   const toggle = () => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -66,11 +77,16 @@ const VoicePlayer = ({ message, isMe }) => {
   const seek = (e) => {
     const audio = audioRef.current;
     if (!audio || !duration) return;
-    const rect  = e.currentTarget.getBoundingClientRect();
+    const rect    = e.currentTarget.getBoundingClientRect();
     const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const pct   = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    const pct     = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
     audio.currentTime = pct * duration;
     setCurrentTime(audio.currentTime);
+  };
+
+  const cycleSpeed = (e) => {
+    e.stopPropagation();
+    setSpeedIdx((i) => (i + 1) % SPEEDS.length);
   };
 
   const pct = duration ? (currentTime / duration) * 100 : 0;
@@ -118,9 +134,84 @@ const VoicePlayer = ({ message, isMe }) => {
         </div>
       </div>
 
-      <span className={`text-xs font-medium ml-1 flex-shrink-0 ${isMe ? "text-white/80" : "text-light-muted dark:text-dark-muted"}`}>
+      {/* Time */}
+      <span className={`text-xs font-medium flex-shrink-0 ${isMe ? "text-white/80" : "text-light-muted dark:text-dark-muted"}`}>
         {fmtTime(isPlaying || currentTime > 0 ? currentTime : duration)}
       </span>
+
+      {/* Speed toggle */}
+      <button
+        type="button"
+        onClick={cycleSpeed}
+        title="Playback speed"
+        className={`text-[11px] font-bold px-1.5 py-0.5 rounded-lg flex-shrink-0 transition-all ${
+          isMe
+            ? speed !== 1 ? "bg-white/30 text-white" : "bg-white/15 text-white/70 hover:bg-white/25 hover:text-white"
+            : speed !== 1 ? "bg-primary/20 text-primary dark:text-secondary" : "bg-transparent text-light-muted dark:text-dark-muted hover:bg-primary/10 hover:text-primary"
+        }`}
+      >
+        {speed === 1 ? "1×" : `${speed}×`}
+      </button>
+    </div>
+  );
+};
+
+// ── Call message bubble ───────────────────────────────────────────────────────
+const fmtDuration = (s) => {
+  if (!s || s < 1) return null;
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60), sec = s % 60;
+  return sec > 0 ? `${m}m ${sec}s` : `${m}m`;
+};
+
+const CallMessage = ({ message, isMe, onCallback }) => {
+  const cd = message.callData || {};
+  const isVideo   = cd.callType === "video";
+  const isMissed  = cd.status === "missed" || cd.status === "declined";
+  const isIncoming = !isMe; // from receiver's perspective
+
+  let Icon, label, color;
+  if (isMissed) {
+    Icon  = PhoneMissed;
+    color = "text-rose-400";
+    label = cd.status === "declined" ? "Declined" : (isIncoming ? "Missed call" : "No answer");
+  } else if (cd.status === "completed") {
+    Icon  = isIncoming ? PhoneIncoming : PhoneOutgoing;
+    color = "text-emerald-400";
+    label = isIncoming ? "Incoming call" : "Outgoing call";
+  } else {
+    Icon  = Phone;
+    color = "text-white/50";
+    label = "Call";
+  }
+
+  const dur = fmtDuration(cd.duration);
+
+  return (
+    <div
+      className={`flex items-center gap-3 py-1 pr-1 min-w-[180px] ${
+        isMe ? "flex-row-reverse" : ""
+      }`}
+    >
+      <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${
+        isMissed
+          ? "bg-rose-500/20"
+          : "bg-emerald-500/20"
+      }`}>
+        {isVideo
+          ? <Video className={`w-4 h-4 ${color}`} />
+          : <Icon className={`w-4 h-4 ${color}`} />}
+      </div>
+      <div className="flex-1">
+        <p className={`text-xs font-semibold ${isMissed ? "text-rose-400" : "text-emerald-400"}`}>
+          {label}
+          {!isVideo && " · Voice"}
+          {isVideo && " · Video"}
+        </p>
+        {dur && (
+          <p className="text-[10px] text-white/40 mt-0.5">{dur}</p>
+        )}
+      </div>
     </div>
   );
 };
@@ -271,6 +362,31 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   };
 
   const isSending = message.status === "sending";
+
+  // ── Call message (distinct timeline entry) ────────────────────────────────
+  if (message.type === "call") {
+    return (
+      <div
+        className="flex justify-center my-3"
+        data-message-id={message.id}
+      >
+        <div className={`flex items-center gap-3 px-4 py-2.5 rounded-2xl max-w-[280px] shadow-soft-sm ${
+          isMe
+            ? "text-white rounded-br-sm"
+            : "bg-[#EEEEF3] dark:bg-[#303648] text-[#292B35] dark:text-[#F5F5FA] rounded-bl-sm"
+        }`}
+          style={{ backgroundColor: isMe ? (customBubbleColor || "#50638F") : undefined }}
+        >
+          <CallMessage message={message} isMe={isMe} />
+          <span className={`text-[10px] flex-shrink-0 self-end mb-0.5 ${
+            isMe ? "text-white/60" : "text-light-muted dark:text-dark-muted"
+          }`}>
+            {message.timestamp}
+          </span>
+        </div>
+      </div>
+    );
+  }
 
   // ── Deleted-for-everyone placeholder (WhatsApp-style) ─────────────────────
   if (message.deletedForEveryone) {

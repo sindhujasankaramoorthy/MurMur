@@ -2,6 +2,8 @@
 import "dotenv/config";
 import { createServer } from "http";
 import express from "express";
+import passport from "passport";
+import { initPassport } from "./config/passport.js";
 import cors from "cors";
 import connectDB from "./config/db.js";
 import { initSocket } from "./socket/index.js";
@@ -13,6 +15,9 @@ import friendRoutes from "./routes/friendRoutes.js";
 import mediaRoutes from "./routes/mediaRoutes.js";
 import notificationRoutes from "./routes/notificationRoutes.js";
 import userSettingsRoutes from "./routes/userSettingsRoutes.js";
+import callRoutes     from "./routes/callRoutes.js";
+import deletionRoutes from "./routes/deletionRoutes.js";
+import qrRoutes      from "./routes/qrRoutes.js";
 import errorHandler from "./middleware/errorHandler.js";
 import notFound from "./middleware/notFound.js";
 
@@ -30,6 +35,10 @@ app.use(cors({
 }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Passport (stateless — no session needed, we use JWT)
+initPassport();
+app.use(passport.initialize());
 
 // ── Health check ──────────────────────────────────────────────────────────────
 app.get("/api/health", (req, res) => {
@@ -51,6 +60,9 @@ app.use("/api/friends", friendRoutes);
 app.use("/api/media", mediaRoutes);
 app.use("/api/notifications", notificationRoutes);
 app.use("/api/users", userSettingsRoutes);
+app.use("/api/calls",    callRoutes);
+app.use("/api/deletion", deletionRoutes);
+app.use("/api/qr",       qrRoutes);
 
 // ── 404 + error handler (must be last) ───────────────────────────────────────
 app.use("/api", notFound);

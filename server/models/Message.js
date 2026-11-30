@@ -7,8 +7,14 @@ const messageSchema = new Schema(
     receiver:         { type: Schema.Types.ObjectId, ref: "User", required: true },
     conversationId:   { type: Schema.Types.ObjectId, ref: "Conversation", required: true },
     content:          { type: String, maxlength: 2000, default: "" },
-    messageType:      { type: String, enum: ["text", "image", "video", "file", "voice"], default: "text" },
+    messageType:      { type: String, enum: ["text", "image", "video", "file", "voice", "call"], default: "text" },
     status:           { type: String, enum: ["sent", "delivered", "seen"], default: "sent" },
+    callData: {
+      callId:    { type: String },
+      callType:  { type: String, enum: ["voice", "video"] },
+      status:    { type: String, enum: ["completed", "missed", "declined", "cancelled"] },
+      duration:  { type: Number, default: 0 }
+    },
     mediaUrl:         { type: String },
     originalFileName: { type: String },
     fileSize:         { type: Number },

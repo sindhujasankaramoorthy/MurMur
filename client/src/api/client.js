@@ -32,8 +32,12 @@ const request = async (path, options = {}) => {
 
   if (!response.ok) {
     const err = new Error(data.message || `HTTP ${response.status}`);
-    err.status = response.status;
-    err.data = data;
+    err.status       = response.status;
+    err.data         = data;
+    err.expired      = data.expired      || false;
+    err.locked       = data.locked       || false;
+    err.attemptsLeft = data.attemptsLeft ?? null;
+    err.waitSeconds  = data.waitSeconds  ?? null;
     throw err;
   }
 
@@ -46,7 +50,7 @@ export const api = {
   post:   (path, body, opts = {}) => request(path, { method: "POST",   body: JSON.stringify(body), ...opts }),
   put:    (path, body, opts = {}) => request(path, { method: "PUT",    body: JSON.stringify(body), ...opts }),
   patch:  (path, body, opts = {}) => request(path, { method: "PATCH",  body: JSON.stringify(body), ...opts }),
-  delete: (path, opts = {}) => request(path, { method: "DELETE", ...opts })
+  delete: (path, body, opts = {}) => request(path, { method: "DELETE", body: body ? JSON.stringify(body) : undefined, ...opts })
 };
 
 export default api;

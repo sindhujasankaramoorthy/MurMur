@@ -36,6 +36,45 @@ export const getMessages = async (req, res, next) => {
   }
 };
 
+// GET /api/messages/search/:conversationId?q=...&before=<ISO>&limit=20
+export const searchMessages = async (req, res, next) => {
+  try {
+    const userId = req.userId;
+    const { conversationId } = req.params;
+    const { q, before, limit: rawLimit = 20 } = req.query;
+    const limit = Math.min(parseInt(rawLimit) || 20, 100);
+
+    if (!q || !q.trim()) {
+      return res.status(400).json({ success: false, message: "Query required" });
+    }
+
+    const conv = await Conversation.findOne({ _id: conversationId, participants: userId });
+    if (!conv) {
+      return res.status(403).json({ success: false, message: "Not authorized" });
+    }
+
+    const filter = {
+      conversationId,
+      messageType: "text",
+      deletedForEveryone: { $ne: true },
+      content: { $regex: q.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" }
+    };
+    if (before) filter.createdAt = { $lt: new Date(before) };
+
+    const messages = await Message.find(filter)
+      .populate("sender", "displayName username profilePicture")
+      .sort({ createdAt: -1 })
+      .limit(limit)
+      .lean();
+
+    const total = await Message.countDocuments(filter);
+
+    res.json({ success: true, messages: messages.reverse(), total, hasMore: messages.length === limit });
+  } catch (err) {
+    next(err);
+  }
+};
+
 // DELETE /api/messages/:messageId
 export const deleteMessage = async (req, res, next) => {
   try {

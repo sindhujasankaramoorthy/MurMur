@@ -7,7 +7,7 @@ const notificationSchema = new Schema(
     sender:     { type: Schema.Types.ObjectId, ref: "User" },
     type:       {
       type: String,
-      enum: ["friend_request", "friend_accepted", "new_message"],
+      enum: ["friend_request", "friend_accepted", "new_message", "missed_call"],
       required: true
     },
     message:    { type: String, required: true },
