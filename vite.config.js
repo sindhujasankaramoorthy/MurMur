@@ -8,7 +8,7 @@ export default defineConfig({
     VitePWA({
       registerType: "autoUpdate",
       strategies: "injectManifest",
-      srcDir: "src",
+      srcDir: "client/src",
       filename: "sw.js",
       includeAssets: ["favicon.png", "apple-touch-icon.png"],
       manifest: {
