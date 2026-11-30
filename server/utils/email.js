@@ -1,31 +1,20 @@
 // server/utils/email.js
-import nodemailer from "nodemailer";
+import { Resend } from "resend";
 
-let _transporter = null;
+let _resend = null;
 
-const getTransporter = () => {
-  if (_transporter) return _transporter;
-
-  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    throw new Error("SMTP credentials are not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS in .env");
+const getResend = () => {
+  if (_resend) return _resend;
+  if (!process.env.RESEND_API_KEY) {
+    throw new Error("RESEND_API_KEY is not configured.");
   }
-
-  _transporter = nodemailer.createTransport({
-    host:   process.env.SMTP_HOST,
-    port:   parseInt(process.env.SMTP_PORT || "587"),
-    secure: parseInt(process.env.SMTP_PORT || "587") === 465,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS
-    }
-  });
-
-  return _transporter;
+  _resend = new Resend(process.env.RESEND_API_KEY);
+  return _resend;
 };
 
 export const sendOTPEmail = async (toEmail, displayName, otp) => {
-  const transporter = getTransporter();
-  const from        = process.env.SMTP_FROM || `PingUp <${process.env.SMTP_USER}>`;
+  const resend = getResend();
+  const from   = process.env.EMAIL_FROM || "PingUp <onboarding@resend.dev>";
 
   const html = `
 <!DOCTYPE html>
@@ -93,7 +82,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
 </body>
 </html>`;
 
-  await transporter.sendMail({
+  await resend.emails.send({
     from,
     to:      toEmail,
     subject: `${otp} is your PingUp verification code`,
