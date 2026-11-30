@@ -8,6 +8,7 @@ import {
 } from "lucide-react";
 import Avatar from "./Avatar";
 import MediaLightbox from "./MediaLightbox";
+import LocationMessageBubble from "./LocationMessageBubble";
 import { useChat } from "../context/ChatContext";
 
 const REACTIONS = ["❤️","😂","😍","😮","😢","👍","🙏","🔥","🎉","👎"];
@@ -230,7 +231,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   const swipeStartRef  = useRef(null);
   const pickerRef = useRef(null);
   const editTextareaRef = useRef(null);
-  const { deleteMessage, editMessage, reactToMessage, activeConversationId, currentUser, setReplyingTo } = useChat();
+  const { deleteMessage, editMessage, reactToMessage, activeConversationId, currentUser, setReplyingTo, stopLiveLocationTracking } = useChat();
 
   // Close picker on outside click/tap (mobile long-press state)
   useEffect(() => {
@@ -537,10 +538,11 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
                 <p className={`text-xs truncate mt-0.5 leading-tight ${
                   isMe ? "text-white/75" : "text-light-muted dark:text-dark-muted"
                 }`}>
-                  {message.replyTo.messageType === "image"  ? "📷 Photo"
-                   : message.replyTo.messageType === "video"  ? "🎬 Video"
-                   : message.replyTo.messageType === "voice"  ? "🎤 Voice"
-                   : message.replyTo.messageType === "file"   ? "📎 Document"
+                  {message.replyTo.messageType === "image"    ? "📷 Photo"
+                   : message.replyTo.messageType === "video"    ? "🎬 Video"
+                   : message.replyTo.messageType === "voice"    ? "🎤 Voice"
+                   : message.replyTo.messageType === "file"     ? "📎 Document"
+                   : message.replyTo.messageType === "location" ? "📍 Location"
                    : (message.replyTo.content?.length > 70
                        ? message.replyTo.content.slice(0, 70) + "…"
                        : message.replyTo.content) || ""}
@@ -656,6 +658,16 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
                 {message.text && <p className="text-sm pt-0.5">{message.text}</p>}
               </div>
             ) : null}
+
+            {/* ── Location Message ────────────────────────────────────── */}
+            {message.type === "location" && (
+              <LocationMessageBubble
+                message={message}
+                isMe={isMe}
+                conversationId={message.conversationId || activeConversationId}
+                onStop={stopLiveLocationTracking}
+              />
+            )}
 
             {/* ── Plain Text Message ──────────────────────────────────── */}
             {(!message.type || message.type === "text") && (

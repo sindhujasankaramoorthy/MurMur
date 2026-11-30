@@ -2,11 +2,12 @@
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Send, Smile, Paperclip, Mic, Image as ImageIcon,
-  FileText, Video, X, Loader2, AlertCircle, Square
+  FileText, Video, X, Loader2, AlertCircle, Square, MapPin
 } from "lucide-react";
 import EmojiPicker, { Theme as EmojiTheme } from "emoji-picker-react";
 import { useChat } from "../context/ChatContext";
 import { useTheme } from "../context/ThemeContext";
+import LocationShareModal from "./LocationShareModal";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -45,6 +46,7 @@ const MessageInput = ({ conversationId }) => {
   const streamRef        = useRef(null);
 
   // File upload state
+  const [showLocationModal, setShowLocationModal] = useState(false);
   const [pendingFile, setPendingFile] = useState(null);       // { file, preview?, type, label }
   const [uploadProgress, setUploadProgress] = useState(0);    // 0-100
   const [uploading, setUploading] = useState(false);
@@ -517,7 +519,25 @@ const MessageInput = ({ conversationId }) => {
             </div>
             <span>Document</span>
           </button>
+          <button
+            type="button"
+            onClick={() => { setShowAttachMenu(false); setShowLocationModal(true); }}
+            className="flex items-center gap-2.5 p-2 rounded-xl hover:bg-light-bg dark:hover:bg-dark-bg text-light-main dark:text-dark-main text-left transition-colors"
+          >
+            <div className="w-7 h-7 rounded-lg bg-emerald-500/10 text-emerald-500 flex items-center justify-center">
+              <MapPin className="w-4 h-4" />
+            </div>
+            <span>Location</span>
+          </button>
         </div>
+      )}
+
+      {/* Location share modal */}
+      {showLocationModal && (
+        <LocationShareModal
+          conversationId={conversationId}
+          onClose={() => setShowLocationModal(false)}
+        />
       )}
 
       {/* Reply Preview Panel */}

@@ -65,7 +65,8 @@ const mapMessage = (msg) => ({
   } : null,
   editedAt:           msg.editedAt           || null,
   deletedForEveryone: msg.deletedForEveryone || false,
-  callData:           msg.callData           || null
+  callData:           msg.callData           || null,
+  locationData:       msg.locationData       || null
 });
 
 const DEFAULT_AVATAR =
@@ -306,7 +307,7 @@ export const ChatProvider = ({ children, initialUser }) => {
             ...c,
             unreadCount: isActiveConv ? 0 : c.unreadCount + 1,
             lastMessage: {
-              text:      rawMsg.content || (rawMsg.messageType === "call" ? "📞 Call" : ""),
+              text:      rawMsg.content || (rawMsg.messageType === "call" ? "📞 Call" : rawMsg.messageType === "location" ? "📍 Location" : ""),
               type:      rawMsg.messageType || "text",
               timestamp: mapped.timestamp
             },
@@ -315,6 +316,15 @@ export const ChatProvider = ({ children, initialUser }) => {
           };
         })
       );
+
+      // Auto-start live location tracking when our own live location message is confirmed
+      if (isMine && rawMsg.messageType === "location" && rawMsg.locationData?.isLive && !rawMsg.locationData?.stopped) {
+        const ref = liveLocRef.current;
+        // Only start if not already tracking this message
+        if (ref.messageId !== mapped.id) {
+          startLiveLocationTracking(mapped.id, convId, rawMsg.locationData.duration || 0);
+        }
+      }
 
       // Emit delivery ack for messages from others (not my own messages)
       if (!isMine && mapped.id && rawMsg.status !== "seen") {
@@ -430,6 +440,35 @@ export const ChatProvider = ({ children, initialUser }) => {
       }
     };
 
+    // ── Live location handlers ────────────────────────────────────────────────
+    const handleLocationUpdated = ({ messageId, lat, lng }) => {
+      setMessages((prev) => {
+        const next = {};
+        for (const [cid, msgs] of Object.entries(prev)) {
+          next[cid] = msgs.map((m) =>
+            m.id === messageId
+              ? { ...m, locationData: { ...m.locationData, lat, lng } }
+              : m
+          );
+        }
+        return next;
+      });
+    };
+
+    const handleLocationStopped = ({ messageId }) => {
+      setMessages((prev) => {
+        const next = {};
+        for (const [cid, msgs] of Object.entries(prev)) {
+          next[cid] = msgs.map((m) =>
+            m.id === messageId
+              ? { ...m, locationData: { ...m.locationData, stopped: true } }
+              : m
+          );
+        }
+        return next;
+      });
+    };
+
     socket.on("new_message",          handleNewMessage);
     socket.on("message_delivered",    handleMessageDelivered);
     socket.on("messages_delivered",   handleMessagesDelivered);
@@ -441,6 +480,8 @@ export const ChatProvider = ({ children, initialUser }) => {
     socket.on("message_reaction",     handleMessageReaction);
     socket.on("message_edited",       handleMessageEdited);
     socket.on("message_deleted",      handleMessageDeleted);
+    socket.on("location_updated",     handleLocationUpdated);
+    socket.on("location_stopped",     handleLocationStopped);
 
     return () => {
       socket.off("new_message",         handleNewMessage);
@@ -454,6 +495,8 @@ export const ChatProvider = ({ children, initialUser }) => {
       socket.off("message_reaction",    handleMessageReaction);
       socket.off("message_edited",      handleMessageEdited);
       socket.off("message_deleted",     handleMessageDeleted);
+      socket.off("location_updated",    handleLocationUpdated);
+      socket.off("location_stopped",    handleLocationStopped);
     };
   }, [socket, loadFriends, currentUser?.id]);
 
@@ -513,6 +556,7 @@ export const ChatProvider = ({ children, initialUser }) => {
       fileSize:         content.fileSize         || null,
       mimeType:         content.mimeType         || null,
       voiceDuration:    content.voiceDuration    || null,
+      locationData:     content.locationData     || null,
       replyTo:          content.replyTo          || null,
       reactions:        [],
       timestamp:        timeNow,
@@ -530,7 +574,7 @@ export const ChatProvider = ({ children, initialUser }) => {
           ...c,
           updatedAt:   timeNow,
           updatedAtMs: Date.now(),
-          lastMessage: { text: content.text || (isMedia ? `📎 ${content.type}` : ""), type: content.type || "text", timestamp: timeNow }
+          lastMessage: { text: content.type === "location" ? "📍 Location" : content.text || (isMedia ? `📎 ${content.type}` : ""), type: content.type || "text", timestamp: timeNow }
         }
       )
     );
@@ -547,7 +591,8 @@ export const ChatProvider = ({ children, initialUser }) => {
           originalFileName: content.originalFileName,
           fileSize:         content.fileSize,
           mimeType:         content.mimeType,
-          voiceDuration:    content.voiceDuration ?? undefined
+          voiceDuration:    content.voiceDuration ?? undefined,
+          locationData:     content.locationData  ?? undefined
         }),
         ...(content.replyTo && { replyTo: content.replyTo })
       });
@@ -791,6 +836,54 @@ export const ChatProvider = ({ children, initialUser }) => {
     setChatCustomization({ bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" });
   };
 
+  // ── Live location ─────────────────────────────────────────────────────────────
+  const liveLocRef = useRef({ watchId: null, timer: null, messageId: null, conversationId: null, lastEmit: 0 });
+
+  const startLiveLocationTracking = useCallback((messageId, conversationId, durationSecs) => {
+    if (!socket || !navigator.geolocation) return;
+    const ref = liveLocRef.current;
+    // Clear any previous watch
+    if (ref.watchId != null) navigator.geolocation.clearWatch(ref.watchId);
+    if (ref.timer)           clearTimeout(ref.timer);
+    ref.messageId      = messageId;
+    ref.conversationId = conversationId;
+
+    ref.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const now = Date.now();
+        if (now - ref.lastEmit < 5000) return; // throttle to 1 update per 5s
+        ref.lastEmit = now;
+        socket.emit("location_update", {
+          messageId:      ref.messageId,
+          conversationId: ref.conversationId,
+          lat:            pos.coords.latitude,
+          lng:            pos.coords.longitude
+        });
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+
+    // Auto-stop after duration
+    if (durationSecs > 0) {
+      ref.timer = setTimeout(() => {
+        stopLiveLocationTracking(messageId, conversationId);
+      }, durationSecs * 1000);
+    }
+  }, [socket]);
+
+  const stopLiveLocationTracking = useCallback((messageId, conversationId) => {
+    const ref = liveLocRef.current;
+    if (ref.watchId != null) {
+      navigator.geolocation.clearWatch(ref.watchId);
+      ref.watchId = null;
+    }
+    if (ref.timer) { clearTimeout(ref.timer); ref.timer = null; }
+    if (socket) {
+      socket.emit("location_stop", { messageId, conversationId });
+    }
+  }, [socket]);
+
   return (
     <ChatContext.Provider
       value={{
@@ -836,6 +929,10 @@ export const ChatProvider = ({ children, initialUser }) => {
         acceptFriendRequest,
         rejectFriendRequest,
         removeFriend,
+
+        // Live location
+        startLiveLocationTracking,
+        stopLiveLocationTracking,
 
         // Theme
         chatCustomization,

@@ -166,12 +166,16 @@ export const initSocket = (httpServer) => {
     socket.on("send_message", async ({
       conversationId, content, tempId,
       messageType: rawType, mediaUrl, originalFileName, fileSize, mimeType, voiceDuration,
+      locationData: rawLocation,
       replyTo: rawReplyTo
     }) => {
-      const isMedia = rawType && rawType !== "text";
+      const isMedia    = rawType && rawType !== "text";
+      const isLocation = rawType === "location";
 
       if (!isMedia) {
         if (!content || !content.trim() || content.length > 2000) return;
+      } else if (isLocation) {
+        if (!rawLocation || typeof rawLocation.lat !== "number" || typeof rawLocation.lng !== "number") return;
       } else {
         if (!mediaUrl || !["image", "video", "file", "voice"].includes(rawType)) return;
       }
@@ -203,6 +207,21 @@ export const initSocket = (httpServer) => {
         }
 
         // Always create as "sent" — deliver when recipient's socket confirms receipt
+        // Build locationData payload (sanitised)
+        let locationPayload;
+        if (isLocation && rawLocation) {
+          locationPayload = {
+            lat:      rawLocation.lat,
+            lng:      rawLocation.lng,
+            label:    String(rawLocation.label || "").slice(0, 300),
+            accuracy: typeof rawLocation.accuracy === "number" ? rawLocation.accuracy : undefined,
+            isLive:   Boolean(rawLocation.isLive),
+            duration: typeof rawLocation.duration === "number" ? rawLocation.duration : undefined,
+            expiresAt: rawLocation.expiresAt ? new Date(rawLocation.expiresAt) : undefined,
+            stopped:  false
+          };
+        }
+
         const message = await Message.create({
           sender:           userId,
           receiver:         receiverId,
@@ -210,8 +229,9 @@ export const initSocket = (httpServer) => {
           content:          isMedia ? (content?.trim() || "") : content.trim(),
           messageType:      isMedia ? rawType : "text",
           status:           "sent",
-          ...(isMedia && { mediaUrl, originalFileName, fileSize, mimeType }),
+          ...(isMedia && !isLocation && { mediaUrl, originalFileName, fileSize, mimeType }),
           ...(rawType === "voice" && voiceDuration != null && { voiceDuration }),
+          ...(locationPayload && { locationData: locationPayload }),
           ...(replyToPayload && { replyTo: replyToPayload })
         });
 
@@ -243,7 +263,7 @@ export const initSocket = (httpServer) => {
         try {
           const sender = await User.findById(userId).select("displayName username").lean();
           const preview = isMedia
-            ? (rawType === "voice" ? "🎤 Voice message" : rawType === "image" ? "📷 Image" : rawType === "video" ? "🎬 Video" : "📎 File")
+            ? (rawType === "voice" ? "🎤 Voice message" : rawType === "image" ? "📷 Image" : rawType === "video" ? "🎬 Video" : rawType === "location" ? "📍 Location" : "📎 File")
             : (message.content.length > 60 ? message.content.slice(0, 60) + "…" : message.content);
           const notif = await Notification.create({
             recipient: receiverId,
@@ -277,6 +297,34 @@ export const initSocket = (httpServer) => {
           messageId:      messageId.toString(),
           conversationId: (conversationId || msg.conversationId).toString()
         });
+      } catch { /* ignore */ }
+    });
+
+    // ── location_update (live location) ─────────────────────────────────────
+    socket.on("location_update", async ({ messageId, conversationId, lat, lng }) => {
+      if (!messageId || typeof lat !== "number" || typeof lng !== "number") return;
+      try {
+        const msg = await Message.findOneAndUpdate(
+          { _id: messageId, sender: userId, messageType: "location", "locationData.isLive": true, "locationData.stopped": false },
+          { "locationData.lat": lat, "locationData.lng": lng },
+          { new: false }
+        );
+        if (!msg) return;
+        io.to(`conv:${conversationId}`).emit("location_updated", { messageId, lat, lng });
+      } catch { /* ignore */ }
+    });
+
+    // ── location_stop ────────────────────────────────────────────────────────
+    socket.on("location_stop", async ({ messageId, conversationId }) => {
+      if (!messageId) return;
+      try {
+        const msg = await Message.findOneAndUpdate(
+          { _id: messageId, sender: userId, messageType: "location" },
+          { "locationData.stopped": true },
+          { new: false }
+        );
+        if (!msg) return;
+        io.to(`conv:${conversationId}`).emit("location_stopped", { messageId });
       } catch { /* ignore */ }
     });
 
