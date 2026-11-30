@@ -8,6 +8,7 @@ import User from "../models/User.js";
 import Notification from "../models/Notification.js";
 import FriendRequest from "../models/FriendRequest.js";
 import Call from "../models/Call.js";
+import { sendPushToUser } from "../utils/push.js";
 
 // callId → { callerId, recipientId, type, startedAt, timeout, answered, answeredAt }
 const activeCalls = new Map();
@@ -259,9 +260,9 @@ export const initSocket = (httpServer) => {
           });
         }
 
-        // Push notification
+        // In-app + push notification
         try {
-          const sender = await User.findById(userId).select("displayName username").lean();
+          const sender = await User.findById(userId).select("displayName username profilePicture").lean();
           const preview = isMedia
             ? (rawType === "voice" ? "🎤 Voice message" : rawType === "image" ? "📷 Image" : rawType === "video" ? "🎬 Video" : rawType === "location" ? "📍 Location" : "📎 File")
             : (message.content.length > 60 ? message.content.slice(0, 60) + "…" : message.content);
@@ -273,7 +274,25 @@ export const initSocket = (httpServer) => {
             relatedId: conversationId
           });
           await notif.populate("sender", "displayName username profilePicture");
-          io.to(`user:${receiverId}`).emit("notification", notif.toObject());
+          io.to(`user:${receiverId}`).emit("notification", {
+            ...notif.toObject(),
+            conversationId: conversationId.toString()
+          });
+
+          // Web Push for offline / backgrounded users
+          if (!isUserOnline(receiverId.toString())) {
+            const recipientDoc = await User.findById(receiverId).select("pushSubscriptions");
+            if (recipientDoc?.pushSubscriptions?.length) {
+              sendPushToUser(recipientDoc, {
+                type:          "new_message",
+                title:         sender?.displayName || "New message",
+                body:          preview,
+                icon:          sender?.profilePicture || "/icons/icon-192.png",
+                conversationId: conversationId.toString(),
+                url:           `/dashboard/chat?conv=${conversationId}`
+              }).catch(() => {});
+            }
+          }
         } catch { /* non-fatal */ }
 
       } catch (err) {
@@ -528,7 +547,20 @@ export const initSocket = (httpServer) => {
         const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
 
         if (!recipientSockets.length) {
-          // Recipient is offline — keep "Calling…", fire a short 5s timeout
+          // Recipient is offline — send push notification then keep "Calling…" with timeout
+          try {
+            const recipientDoc = await User.findById(recipientId).select("pushSubscriptions");
+            if (recipientDoc?.pushSubscriptions?.length) {
+              sendPushToUser(recipientDoc, {
+                type:  "incoming_call",
+                title: `Incoming ${type} call`,
+                body:  `${caller?.displayName || "Someone"} is calling you`,
+                icon:  caller?.profilePicture || "/icons/icon-192.png",
+                callId,
+                url:   "/dashboard"
+              }).catch(() => {});
+            }
+          } catch { /* non-fatal */ }
           const call = activeCalls.get(callId);
           if (call) {
             call.timeout = setTimeout(() => {

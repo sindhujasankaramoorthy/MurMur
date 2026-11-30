@@ -17,7 +17,8 @@
     "react-dom": "^18.2.0",
     "react-leaflet": "^4.2.1",
     "react-router-dom": "^6.15.0",
-    "socket.io-client": "^4.8.4"
+    "socket.io-client": "^4.8.4",
+    "workbox-precaching": "^7.4.1"
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^4.2.1",

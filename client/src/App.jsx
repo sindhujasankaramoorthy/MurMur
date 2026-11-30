@@ -1,6 +1,6 @@
 // client/src/App.jsx
-import React from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import React, { useEffect } from "react";
+import { Routes, Route, Navigate, useNavigate } from "react-router-dom";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
@@ -18,7 +18,7 @@ import GoogleCallback from "./pages/GoogleCallback";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
-import { NotificationProvider } from "./context/NotificationContext";
+import { NotificationProvider, useNotifications } from "./context/NotificationContext";
 import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/IncomingCallModal";
 import ActiveCallScreen from "./components/ActiveCallScreen";
@@ -53,9 +53,19 @@ const RootRedirect = () => {
   return <Navigate to={isAuthenticated ? "/dashboard" : "/login"} replace />;
 };
 
+// Wire navigate into NotificationContext so SW click events can route
+function NavigateWire() {
+  const navigate = useNavigate();
+  const { setNavigate } = useNotifications();
+  useEffect(() => { setNavigate(navigate); }, [navigate, setNavigate]);
+  return null;
+}
+
 function AppRoutes() {
   return (
-    <Routes>
+    <>
+      <NavigateWire />
+      <Routes>
       <Route
         path="/login"
         element={
@@ -127,6 +137,7 @@ function AppRoutes() {
       <Route path="/" element={<RootRedirect />} />
       <Route path="*" element={<RootRedirect />} />
     </Routes>
+    </>
   );
 }
 

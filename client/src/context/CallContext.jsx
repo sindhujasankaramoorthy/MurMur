@@ -272,6 +272,20 @@ export const CallProvider = ({ children }) => {
         return;
       }
       setIncomingCall(data);
+      // Show OS notification when app is backgrounded
+      if (document.hidden && "serviceWorker" in navigator && Notification.permission === "granted") {
+        navigator.serviceWorker.ready.then((reg) => {
+          reg.showNotification(`Incoming ${data.type === "video" ? "video" : "voice"} call`, {
+            body:             data.callerName || "Someone is calling you",
+            icon:             data.callerAvatar || "/icons/icon-192.png",
+            badge:            "/icons/icon-192.png",
+            tag:              "murmur-call",
+            requireInteraction: true,
+            vibrate:          [300, 100, 300, 100, 300],
+            data:             { url: "/dashboard", type: "incoming_call", callId: data.callId }
+          });
+        }).catch(() => {});
+      }
     };
 
     const onAccepted = async ({ callId }) => {
@@ -335,6 +349,12 @@ export const CallProvider = ({ children }) => {
 
     const onCancelled = () => {
       setIncomingCall(null);
+      // Dismiss the call OS notification if still showing
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.ready.then((reg) => {
+          reg.getNotifications({ tag: "murmur-call" }).then((notifs) => notifs.forEach((n) => n.close()));
+        }).catch(() => {});
+      }
     };
 
     const onEnded = () => {

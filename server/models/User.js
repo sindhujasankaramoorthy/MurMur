@@ -75,6 +75,17 @@ const userSchema = new mongoose.Schema(
     onboardingCompleted: { type: Boolean, default: false },
     // Per-user pinned conversations
     pinnedConversations: [{ type: mongoose.Schema.Types.ObjectId, ref: "Conversation" }],
+    // Web Push subscription endpoints (one per device/browser)
+    pushSubscriptions: [
+      {
+        endpoint:   { type: String, required: true },
+        keys:       {
+          p256dh: { type: String, required: true },
+          auth:   { type: String, required: true }
+        },
+        createdAt:  { type: Date, default: Date.now }
+      }
+    ],
     // Per-user clear-chat timestamps: messages before this date are hidden
     clearedChats: [
       {

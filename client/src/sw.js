@@ -1,0 +1,70 @@
+// client/src/sw.js — Custom service worker (injected by vite-plugin-pwa)
+// Workbox injects the precache manifest at this comment:
+import { precacheAndRoute, cleanupOutdatedCaches } from "workbox-precaching";
+
+cleanupOutdatedCaches();
+precacheAndRoute(self.__WB_MANIFEST);
+
+// ── Push notification handler ─────────────────────────────────────────────────
+self.addEventListener("push", (event) => {
+  if (!event.data) return;
+  let data;
+  try { data = event.data.json(); } catch { return; }
+
+  const { title, body, icon, type, url, conversationId } = data;
+
+  const options = {
+    body:    body || "You have a new notification",
+    icon:    icon || "/icons/icon-192.png",
+    badge:   "/icons/icon-192.png",
+    vibrate: [200, 100, 200],
+    tag:     type === "incoming_call" ? "murmur-call" : `murmur-msg-${conversationId || ""}`,
+    renotify: true,
+    data:    { url: url || "/dashboard", conversationId, type }
+  };
+
+  if (type === "incoming_call") {
+    options.requireInteraction = true; // keep call notification visible
+    options.actions = [
+      { action: "accept",  title: "Accept" },
+      { action: "decline", title: "Decline" }
+    ];
+  }
+
+  event.waitUntil(self.registration.showNotification(title || "MurMur", options));
+});
+
+// ── Notification click handler ────────────────────────────────────────────────
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+
+  const { action } = event;
+  const { url, type } = event.notification.data || {};
+
+  // For call actions we just open the app — the CallContext handles accept/decline
+  const targetUrl = url || "/dashboard";
+
+  event.waitUntil(
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((windowClients) => {
+      // Focus existing window if already open
+      for (const client of windowClients) {
+        const clientUrl = new URL(client.url);
+        const origin = self.registration.scope.replace(/\/$/, "");
+        if (client.url.startsWith(origin) && "focus" in client) {
+          client.focus();
+          client.postMessage({ type: "NOTIFICATION_CLICK", url: targetUrl, action });
+          return;
+        }
+      }
+      // Otherwise open a new window
+      if (clients.openWindow) {
+        return clients.openWindow(targetUrl);
+      }
+    })
+  );
+});
+
+// ── Background sync (keep SW alive) ──────────────────────────────────────────
+self.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
+});

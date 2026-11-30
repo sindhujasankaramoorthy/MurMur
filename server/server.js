@@ -18,6 +18,7 @@ import userSettingsRoutes from "./routes/userSettingsRoutes.js";
 import callRoutes     from "./routes/callRoutes.js";
 import deletionRoutes from "./routes/deletionRoutes.js";
 import qrRoutes      from "./routes/qrRoutes.js";
+import pushRoutes    from "./routes/pushRoutes.js";
 import errorHandler from "./middleware/errorHandler.js";
 import notFound from "./middleware/notFound.js";
 
@@ -63,6 +64,7 @@ app.use("/api/users", userSettingsRoutes);
 app.use("/api/calls",    callRoutes);
 app.use("/api/deletion", deletionRoutes);
 app.use("/api/qr",       qrRoutes);
+app.use("/api/push",     pushRoutes);
 
 // ── 404 + error handler (must be last) ───────────────────────────────────────
 app.use("/api", notFound);

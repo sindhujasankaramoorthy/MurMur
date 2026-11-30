@@ -1,25 +1,62 @@
 ﻿// client/src/pages/Settings.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import {
-  Palette, Moon, Sun, Bell, Lock, User,
-  Shield, Check, LogOut, Sparkles, RotateCcw,
-  Eye, MessageSquare, AlertCircle, CheckCircle2, Loader2, Trash2
+  Palette, Moon, Sun, Bell, Lock, Shield,
+  Check, LogOut, Sparkles, RotateCcw,
+  AlertCircle, CheckCircle2, Loader2, Trash2, Volume2, VolumeX,
+  Eye, EyeOff, Chrome
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ChatCustomizerView } from "../components/ChatCustomizerModal";
+import { usePushNotifications } from "../hooks/usePushNotifications";
 import api from "../api/client";
 
-// ── Privacy Settings Tab ───────────────────────────────────────────────────
+// ── Notification settings helpers (localStorage) ────────────────────────────
+const NOTIF_KEY = "murmur-notif-settings";
+const DEFAULT_NOTIF = {
+  messagePreview: true,
+  soundAlerts: true,
+  desktopNotifications: false,
+  readReceipts: true,
+};
+export const getNotifSettings = () => {
+  try {
+    const s = localStorage.getItem(NOTIF_KEY);
+    return s ? { ...DEFAULT_NOTIF, ...JSON.parse(s) } : DEFAULT_NOTIF;
+  } catch { return DEFAULT_NOTIF; }
+};
+const saveNotifSettings = (s) => {
+  try { localStorage.setItem(NOTIF_KEY, JSON.stringify(s)); } catch {}
+};
+
+// Web Audio API beep – used to preview the sound alert
+const playBeep = () => {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    gain.gain.setValueAtTime(0.15, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.4);
+  } catch {}
+};
+
+// ── Privacy Settings Tab ────────────────────────────────────────────────────
 const PRIVACY_OPTIONS_3 = [
   { value: "everyone", label: "Everyone" },
   { value: "friends",  label: "Friends only" },
-  { value: "nobody",   label: "Nobody" }
+  { value: "nobody",   label: "Nobody" },
 ];
 const PRIVACY_OPTIONS_2 = [
   { value: "everyone", label: "Everyone" },
-  { value: "friends",  label: "Friends only" }
+  { value: "friends",  label: "Friends only" },
 ];
 
 const PrivacySelect = ({ label, description, value, onChange, options }) => (
@@ -47,15 +84,15 @@ const PrivacyTab = () => {
     profileVisible: "everyone",
     whoCanMessage:  "friends",
     profilePicture: "everyone",
-    bio:            "everyone"
+    bio:            "everyone",
   });
   const [loading, setLoading] = useState(true);
   const [saving,  setSaving]  = useState(false);
-  const [status,  setStatus]  = useState(null); // "saved" | "error"
+  const [status,  setStatus]  = useState(null);
 
   useEffect(() => {
     api.get("/users/privacy")
-      .then(({ data }) => { if (data.success) setPrivacy(data.privacy); })
+      .then((res) => { if (res.success) setPrivacy(res.privacy); })
       .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
@@ -66,8 +103,8 @@ const PrivacyTab = () => {
     setSaving(true);
     setStatus(null);
     try {
-      const { data } = await api.patch("/users/privacy", privacy);
-      if (data.success) { setPrivacy(data.privacy); setStatus("saved"); }
+      const res = await api.patch("/users/privacy", privacy);
+      if (res.success) { setPrivacy(res.privacy); setStatus("saved"); }
       else setStatus("error");
     } catch { setStatus("error"); }
     finally { setSaving(false); setTimeout(() => setStatus(null), 3000); }
@@ -89,48 +126,12 @@ const PrivacyTab = () => {
       </div>
 
       <div>
-        <PrivacySelect
-          label="Online Status"
-          description="Who can see when you're active"
-          value={privacy.onlineStatus}
-          onChange={(v) => handleChange("onlineStatus", v)}
-          options={PRIVACY_OPTIONS_3}
-        />
-        <PrivacySelect
-          label="Last Seen"
-          description="Who can see when you were last online"
-          value={privacy.lastSeen}
-          onChange={(v) => handleChange("lastSeen", v)}
-          options={PRIVACY_OPTIONS_3}
-        />
-        <PrivacySelect
-          label="Profile Visibility"
-          description="Who can view your profile page"
-          value={privacy.profileVisible}
-          onChange={(v) => handleChange("profileVisible", v)}
-          options={PRIVACY_OPTIONS_3}
-        />
-        <PrivacySelect
-          label="Who Can Message You"
-          description="Restrict who can start conversations with you"
-          value={privacy.whoCanMessage}
-          onChange={(v) => handleChange("whoCanMessage", v)}
-          options={PRIVACY_OPTIONS_2}
-        />
-        <PrivacySelect
-          label="Profile Picture"
-          description="Who can see your profile photo"
-          value={privacy.profilePicture}
-          onChange={(v) => handleChange("profilePicture", v)}
-          options={PRIVACY_OPTIONS_3}
-        />
-        <PrivacySelect
-          label="Bio"
-          description="Who can see your bio text"
-          value={privacy.bio}
-          onChange={(v) => handleChange("bio", v)}
-          options={PRIVACY_OPTIONS_3}
-        />
+        <PrivacySelect label="Online Status"       description="Who can see when you're active"           value={privacy.onlineStatus}   onChange={(v) => handleChange("onlineStatus", v)}   options={PRIVACY_OPTIONS_3} />
+        <PrivacySelect label="Last Seen"           description="Who can see when you were last online"    value={privacy.lastSeen}       onChange={(v) => handleChange("lastSeen", v)}       options={PRIVACY_OPTIONS_3} />
+        <PrivacySelect label="Profile Visibility"  description="Who can view your profile page"           value={privacy.profileVisible} onChange={(v) => handleChange("profileVisible", v)} options={PRIVACY_OPTIONS_3} />
+        <PrivacySelect label="Who Can Message You" description="Restrict who can start conversations"     value={privacy.whoCanMessage}  onChange={(v) => handleChange("whoCanMessage", v)}  options={PRIVACY_OPTIONS_2} />
+        <PrivacySelect label="Profile Picture"     description="Who can see your profile photo"           value={privacy.profilePicture} onChange={(v) => handleChange("profilePicture", v)} options={PRIVACY_OPTIONS_3} />
+        <PrivacySelect label="Bio"                 description="Who can see your bio text"                value={privacy.bio}            onChange={(v) => handleChange("bio", v)}            options={PRIVACY_OPTIONS_3} />
       </div>
 
       <div className="flex items-center gap-3 pt-2">
@@ -157,18 +158,22 @@ const PrivacyTab = () => {
   );
 };
 
-// ── Account Tab ────────────────────────────────────────────────────────────
-const AccountTab = ({ logout, navigate }) => {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword]         = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [pwdStatus, setPwdStatus]             = useState(null); // "saved"|"error"|string
-  const [pwdLoading, setPwdLoading]           = useState(false);
+// ── Account Tab ─────────────────────────────────────────────────────────────
+const AccountTab = ({ logout, navigate, authUser }) => {
+  const isGoogle = authUser?.authMethod === "google";
 
-  const [deletePassword, setDeletePassword]   = useState("");
-  const [deleteConfirm, setDeleteConfirm]     = useState(false);
-  const [deleteStatus, setDeleteStatus]       = useState(null);
-  const [deleteLoading, setDeleteLoading]     = useState(false);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword,     setNewPassword]     = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showCurrent,     setShowCurrent]     = useState(false);
+  const [showNew,         setShowNew]         = useState(false);
+  const [pwdStatus,  setPwdStatus]  = useState(null);
+  const [pwdLoading, setPwdLoading] = useState(false);
+
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirm,  setDeleteConfirm]  = useState(false);
+  const [deleteStatus,   setDeleteStatus]   = useState(null);
+  const [deleteLoading,  setDeleteLoading]  = useState(false);
 
   const handlePasswordChange = async () => {
     if (!currentPassword || !newPassword) {
@@ -183,15 +188,15 @@ const AccountTab = ({ logout, navigate }) => {
     setPwdLoading(true);
     setPwdStatus(null);
     try {
-      const { data } = await api.patch("/users/password", { currentPassword, newPassword });
-      if (data.success) {
+      const res = await api.patch("/users/password", { currentPassword, newPassword });
+      if (res.success) {
         setPwdStatus("saved");
         setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
       } else {
-        setPwdStatus(data.message || "Failed to update password.");
+        setPwdStatus(res.message || "Failed to update password.");
       }
     } catch (err) {
-      setPwdStatus(err.response?.data?.message || "Failed to update password.");
+      setPwdStatus(err.message || "Failed to update password.");
     } finally {
       setPwdLoading(false);
       setTimeout(() => setPwdStatus(null), 4000);
@@ -199,23 +204,42 @@ const AccountTab = ({ logout, navigate }) => {
   };
 
   const handleDeleteAccount = async () => {
-    if (!deletePassword) { setDeleteStatus("Enter your password."); return; }
+    if (!isGoogle && !deletePassword) { setDeleteStatus("Enter your password."); return; }
     setDeleteLoading(true);
     setDeleteStatus(null);
     try {
-      const { data } = await api.delete("/users/me", { data: { password: deletePassword } });
-      if (data.success) {
+      const body = isGoogle ? {} : { password: deletePassword };
+      const res = await api.delete("/users/me", body);
+      if (res.success) {
         logout();
         navigate("/login");
       } else {
-        setDeleteStatus(data.message || "Failed to delete account.");
+        setDeleteStatus(res.message || "Failed to delete account.");
       }
     } catch (err) {
-      setDeleteStatus(err.response?.data?.message || "Failed to delete account.");
+      setDeleteStatus(err.message || "Failed to delete account.");
     } finally {
       setDeleteLoading(false);
     }
   };
+
+  const PasswordInput = ({ label, value, onChange, show, toggleShow, placeholder }) => (
+    <div>
+      <label className="block text-xs font-bold uppercase text-light-muted dark:text-dark-muted mb-1.5">{label}</label>
+      <div className="relative">
+        <input
+          type={show ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          placeholder={placeholder}
+          className="w-full py-2.5 px-4 pr-10 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-primary/40 focus:outline-none"
+        />
+        <button type="button" onClick={toggleShow} className="absolute right-3 top-1/2 -translate-y-1/2 text-light-muted hover:text-light-main dark:hover:text-dark-main">
+          {show ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-8">
@@ -227,60 +251,68 @@ const AccountTab = ({ logout, navigate }) => {
       </div>
 
       {/* Change Password */}
-      <div className="space-y-4 max-w-md">
-        <h4 className="text-sm font-bold text-light-main dark:text-dark-main">Change Password</h4>
-        <div>
-          <label className="block text-xs font-bold uppercase text-light-muted dark:text-dark-muted mb-1.5">Current Password</label>
-          <input
-            type="password"
+      {isGoogle ? (
+        <div className="p-4 rounded-2xl bg-primary/5 border border-primary/20 flex items-start gap-3">
+          <Chrome className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+          <div>
+            <p className="text-sm font-semibold text-light-main dark:text-dark-main">Signed in with Google</p>
+            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
+              Password management is handled by your Google account. Visit myaccount.google.com to change it.
+            </p>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-4 max-w-md">
+          <h4 className="text-sm font-bold text-light-main dark:text-dark-main">Change Password</h4>
+          <PasswordInput
+            label="Current Password"
             value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
+            onChange={setCurrentPassword}
+            show={showCurrent}
+            toggleShow={() => setShowCurrent((v) => !v)}
             placeholder="••••••••••••"
-            className="w-full py-2.5 px-4 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-primary/40 focus:outline-none"
           />
-        </div>
-        <div>
-          <label className="block text-xs font-bold uppercase text-light-muted dark:text-dark-muted mb-1.5">New Password</label>
-          <input
-            type="password"
+          <PasswordInput
+            label="New Password"
             value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
+            onChange={setNewPassword}
+            show={showNew}
+            toggleShow={() => setShowNew((v) => !v)}
             placeholder="Minimum 6 characters"
-            className="w-full py-2.5 px-4 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-primary/40 focus:outline-none"
           />
+          <div>
+            <label className="block text-xs font-bold uppercase text-light-muted dark:text-dark-muted mb-1.5">Confirm New Password</label>
+            <input
+              type="password"
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="Re-enter new password"
+              className="w-full py-2.5 px-4 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-primary/40 focus:outline-none"
+            />
+          </div>
+          <div className="flex items-center gap-3 flex-wrap">
+            <button
+              type="button"
+              onClick={handlePasswordChange}
+              disabled={pwdLoading}
+              className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-colors disabled:opacity-60"
+            >
+              {pwdLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
+              Update Password
+            </button>
+            {pwdStatus === "saved" && (
+              <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
+                <CheckCircle2 className="w-4 h-4" /> Password updated
+              </span>
+            )}
+            {pwdStatus && pwdStatus !== "saved" && (
+              <span className="flex items-center gap-1.5 text-xs text-rose-500 font-semibold">
+                <AlertCircle className="w-4 h-4" /> {pwdStatus}
+              </span>
+            )}
+          </div>
         </div>
-        <div>
-          <label className="block text-xs font-bold uppercase text-light-muted dark:text-dark-muted mb-1.5">Confirm New Password</label>
-          <input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Re-enter new password"
-            className="w-full py-2.5 px-4 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-primary/40 focus:outline-none"
-          />
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handlePasswordChange}
-            disabled={pwdLoading}
-            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-colors disabled:opacity-60"
-          >
-            {pwdLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Lock className="w-4 h-4" />}
-            Update Password
-          </button>
-          {pwdStatus === "saved" && (
-            <span className="flex items-center gap-1.5 text-xs text-emerald-600 font-semibold">
-              <CheckCircle2 className="w-4 h-4" /> Password updated
-            </span>
-          )}
-          {pwdStatus && pwdStatus !== "saved" && (
-            <span className="flex items-center gap-1.5 text-xs text-rose-500 font-semibold">
-              <AlertCircle className="w-4 h-4" /> {pwdStatus}
-            </span>
-          )}
-        </div>
-      </div>
+      )}
 
       {/* Sign Out */}
       <div className="pt-6 border-t border-light-border/60 dark:border-dark-border/60 flex items-center justify-between max-w-md">
@@ -296,7 +328,7 @@ const AccountTab = ({ logout, navigate }) => {
           className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-600 text-white text-xs font-bold shadow-soft transition-colors"
         >
           <LogOut className="w-4 h-4" />
-          <span>Log Out</span>
+          Log Out
         </button>
       </div>
 
@@ -305,7 +337,7 @@ const AccountTab = ({ logout, navigate }) => {
         <div>
           <h4 className="text-sm font-bold text-rose-600">Delete Account</h4>
           <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
-            Permanently delete your account and all associated data. This action cannot be undone.
+            Permanently delete your account and all data. This cannot be undone.
           </p>
         </div>
 
@@ -315,21 +347,24 @@ const AccountTab = ({ logout, navigate }) => {
             onClick={() => setDeleteConfirm(true)}
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
           >
-            <Trash2 className="w-4 h-4" />
-            Delete My Account
+            <Trash2 className="w-4 h-4" /> Delete My Account
           </button>
         ) : (
           <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 space-y-3">
             <p className="text-xs font-semibold text-rose-700 dark:text-rose-400">
-              Enter your password to confirm account deletion:
+              {isGoogle
+                ? "Are you sure? This will permanently delete your account and all data."
+                : "Enter your password to confirm account deletion:"}
             </p>
-            <input
-              type="password"
-              value={deletePassword}
-              onChange={(e) => setDeletePassword(e.target.value)}
-              placeholder="Your current password"
-              className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-dark-bg border border-rose-200 dark:border-rose-800 text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-rose-400/40 focus:outline-none"
-            />
+            {!isGoogle && (
+              <input
+                type="password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                placeholder="Your current password"
+                className="w-full py-2.5 px-4 rounded-xl bg-white dark:bg-dark-bg border border-rose-200 dark:border-rose-800 text-sm text-light-main dark:text-dark-main focus:ring-2 focus:ring-rose-400/40 focus:outline-none"
+              />
+            )}
             {deleteStatus && (
               <p className="text-xs text-rose-600 flex items-center gap-1.5">
                 <AlertCircle className="w-3.5 h-3.5" /> {deleteStatus}
@@ -358,24 +393,137 @@ const AccountTab = ({ logout, navigate }) => {
   );
 };
 
-// ── Main Settings Component ────────────────────────────────────────────────
+// ── Notifications Tab ───────────────────────────────────────────────────────
+const NotificationsTab = () => {
+  const [settings, setSettings] = useState(getNotifSettings);
+  const { permission, subscribe } = usePushNotifications();
+
+  const toggle = useCallback(async (key) => {
+    if (key === "desktopNotifications") {
+      if (!settings.desktopNotifications) {
+        // Turning ON — request permission
+        const granted = await subscribe();
+        if (!granted) return; // permission denied, don't flip the toggle
+      }
+      setSettings((prev) => {
+        const next = { ...prev, desktopNotifications: !prev.desktopNotifications };
+        saveNotifSettings(next);
+        return next;
+      });
+      return;
+    }
+
+    if (key === "soundAlerts") {
+      setSettings((prev) => {
+        const next = { ...prev, soundAlerts: !prev.soundAlerts };
+        saveNotifSettings(next);
+        if (next.soundAlerts) playBeep(); // preview the sound when turning on
+        return next;
+      });
+      return;
+    }
+
+    setSettings((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      saveNotifSettings(next);
+      return next;
+    });
+  }, [settings, subscribe]);
+
+  const items = [
+    {
+      id: "messagePreview",
+      title: "Message Previews",
+      desc: "Show text content in notifications instead of just 'New message'",
+      icon: <Eye className="w-4 h-4" />,
+    },
+    {
+      id: "soundAlerts",
+      title: "In-App Sounds",
+      desc: "Play a chime when new messages arrive",
+      icon: settings.soundAlerts ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />,
+    },
+    {
+      id: "desktopNotifications",
+      title: "Desktop Push Alerts",
+      desc: permission === "denied"
+        ? "Blocked in browser — allow in site settings to enable"
+        : "Receive OS notifications when the app is in the background",
+      icon: <Bell className="w-4 h-4" />,
+      disabled: permission === "denied",
+    },
+    {
+      id: "readReceipts",
+      title: "Read Receipts",
+      desc: "Let friends see when you've read their messages (blue ticks)",
+      icon: <CheckCircle2 className="w-4 h-4" />,
+    },
+  ];
+
+  return (
+    <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
+      <div>
+        <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Notification Preferences</h3>
+        <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
+          Changes save instantly and persist across reloads.
+        </p>
+      </div>
+
+      <div className="divide-y divide-light-border/60 dark:divide-dark-border/60">
+        {items.map((item) => (
+          <div key={item.id} className="py-4 flex items-center justify-between gap-4">
+            <div className="flex items-start gap-3">
+              <span className={`mt-0.5 flex-shrink-0 ${settings[item.id] ? "text-primary" : "text-light-muted dark:text-dark-muted"}`}>
+                {item.icon}
+              </span>
+              <div>
+                <h4 className="text-sm font-semibold text-light-main dark:text-dark-main">{item.title}</h4>
+                <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">{item.desc}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              disabled={item.disabled}
+              onClick={() => !item.disabled && toggle(item.id)}
+              className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5 flex-shrink-0 ${
+                item.disabled
+                  ? "opacity-40 cursor-not-allowed bg-slate-300 dark:bg-slate-700"
+                  : settings[item.id]
+                    ? "bg-primary"
+                    : "bg-slate-300 dark:bg-slate-700"
+              }`}
+            >
+              <span className={`w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${settings[item.id] ? "translate-x-6" : "translate-x-0"}`} />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {permission === "granted" && settings.desktopNotifications && (
+        <div className="flex items-center gap-2 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+          <p className="text-xs text-emerald-700 dark:text-emerald-400 font-medium">
+            Push notifications are enabled — you'll be notified even when MurMur is in the background.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+};
+
+// ── Main Settings Component ─────────────────────────────────────────────────
 const Settings = () => {
   const { isDark, toggleTheme, activeTheme, selectPresetTheme, resetToDefaultTheme, presetThemes } = useTheme();
-  const { logout } = useAuth();
+  const { logout, authUser } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("chat");
 
-  const [notifications, setNotifications] = useState({
-    messagePreview: true, soundAlerts: true, desktopNotifications: false, readReceipts: true
-  });
-  const toggleNotification = (key) => setNotifications((p) => ({ ...p, [key]: !p[key] }));
-
   const tabs = [
-    { id: "chat",          label: "Chat",         icon: Palette },
-    { id: "appearance",    label: "Appearance",   icon: isDark ? Moon : Sun },
+    { id: "chat",          label: "Chat",          icon: Palette },
+    { id: "appearance",    label: "Appearance",    icon: isDark ? Moon : Sun },
     { id: "notifications", label: "Notifications", icon: Bell },
-    { id: "privacy",       label: "Privacy",      icon: Shield },
-    { id: "account",       label: "Account",      icon: Lock }
+    { id: "privacy",       label: "Privacy",       icon: Shield },
+    { id: "account",       label: "Account",       icon: Lock },
   ];
 
   return (
@@ -412,9 +560,7 @@ const Settings = () => {
         <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft">
           <div className="mb-4">
             <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Chat Theme & Wallpapers</h3>
-            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
-              Select custom bubble colors and wallpaper patterns.
-            </p>
+            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">Select custom bubble colors and wallpaper patterns.</p>
           </div>
           <ChatCustomizerView />
         </div>
@@ -482,40 +628,9 @@ const Settings = () => {
         </div>
       )}
 
-      {activeTab === "notifications" && (
-        <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
-          <div>
-            <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Notification Preferences</h3>
-            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">Control how you receive alerts.</p>
-          </div>
-          <div className="divide-y divide-light-border/60 dark:divide-dark-border/60">
-            {[
-              { id: "messagePreview", title: "Message Previews", desc: "Show text previews in notifications" },
-              { id: "soundAlerts", title: "In-App Sounds", desc: "Play a gentle chime when new messages arrive" },
-              { id: "desktopNotifications", title: "Desktop Push Alerts", desc: "Receive browser notifications when minimized" },
-              { id: "readReceipts", title: "Read Receipts", desc: "Let friends know when you've read their messages" }
-            ].map((item) => (
-              <div key={item.id} className="py-4 flex items-center justify-between gap-4">
-                <div>
-                  <h4 className="text-sm font-semibold text-light-main dark:text-dark-main">{item.title}</h4>
-                  <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">{item.desc}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => toggleNotification(item.id)}
-                  className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5 ${notifications[item.id] ? "bg-primary" : "bg-slate-300 dark:bg-slate-700"}`}
-                >
-                  <span className={`w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${notifications[item.id] ? "translate-x-6" : "translate-x-0"}`} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {activeTab === "privacy" && <PrivacyTab />}
-
-      {activeTab === "account" && <AccountTab logout={logout} navigate={navigate} />}
+      {activeTab === "notifications" && <NotificationsTab />}
+      {activeTab === "privacy"       && <PrivacyTab />}
+      {activeTab === "account"       && <AccountTab logout={logout} navigate={navigate} authUser={authUser} />}
     </div>
   );
 };

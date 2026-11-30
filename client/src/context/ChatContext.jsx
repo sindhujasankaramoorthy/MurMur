@@ -2,6 +2,8 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from "react";
 import { useSocket } from "./SocketContext";
 import api from "../api/client";
+import { getNotifSettings } from "../pages/Settings";
+import { setActiveConvId } from "../utils/activeConv";
 
 export const ChatContext = createContext();
 
@@ -335,8 +337,8 @@ export const ChatProvider = ({ children, initialUser }) => {
         socket?.emit("message_delivery_ack", { messageId: mapped.id, conversationId: convId });
       }
 
-      // Auto-mark as seen if this conversation is currently open
-      if (!isMine && isActiveConv) {
+      // Auto-mark as seen if this conversation is currently open and read receipts enabled
+      if (!isMine && isActiveConv && getNotifSettings().readReceipts) {
         socket?.emit("mark_message_seen", { conversationId: convId });
       }
     };
@@ -364,17 +366,32 @@ export const ChatProvider = ({ children, initialUser }) => {
     // Bulk delivery (reconnect scenario) — array of { messageId, conversationId }
     const handleMessagesDelivered = ({ deliveries }) => {
       if (!Array.isArray(deliveries)) return;
+      const updatedConvIds = new Set();
       setMessages((prev) => {
         const next = { ...prev };
         for (const { messageId, conversationId } of deliveries) {
           const convId = conversationId?.toString();
           if (!convId || !next[convId]) continue;
-          next[convId] = next[convId].map((m) =>
+          const updated = next[convId].map((m) =>
             m.id === messageId && m.status === "sent" ? { ...m, status: "delivered" } : m
           );
+          if (updated !== next[convId]) {
+            next[convId] = updated;
+            updatedConvIds.add(convId);
+          }
         }
         return next;
       });
+      // Also update conversation-list ticks for the last message
+      if (updatedConvIds.size > 0) {
+        setConversations((prev) =>
+          prev.map((c) =>
+            updatedConvIds.has(c.id) && c.lastMessage?.status === "sent"
+              ? { ...c, lastMessage: { ...c.lastMessage, status: "delivered" } }
+              : c
+          )
+        );
+      }
     };
 
     const handleMessageSeen = ({ conversationId }) => {
@@ -544,13 +561,16 @@ export const ChatProvider = ({ children, initialUser }) => {
   // ── selectConversation ────────────────────────────────────────────────────────
   const selectConversation = useCallback(async (id) => {
     setActiveConversationId(id);
+    setActiveConvId(id); // keep shared module in sync
     setConversations((prev) =>
       prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c))
     );
 
     if (isObjectId(id)) {
       socket?.emit("join_conversation", id);
-      socket?.emit("mark_message_seen", { conversationId: id });
+      if (getNotifSettings().readReceipts) {
+        socket?.emit("mark_message_seen", { conversationId: id });
+      }
       if (!messages[id]) {
         await loadMessages(id);
       }

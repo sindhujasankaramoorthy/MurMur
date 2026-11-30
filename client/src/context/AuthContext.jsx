@@ -14,6 +14,7 @@ const mapBackendUser = (user) => ({
   bio: user.bio || "",
   birthdate: user.birthdate || null,
   onboardingCompleted: user.onboardingCompleted || false,
+  authMethod: user.authMethod || "email",
   status: user.isOnline ? "online" : "offline",
   statusMessage: user.isOnline ? "Active now" : "Offline",
   joinedDate: user.createdAt

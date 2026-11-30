@@ -1,7 +1,7 @@
 // client/src/hooks/usePushNotifications.js
 import { useState, useEffect, useCallback } from "react";
 
-const VAPID_PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY;
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 function urlBase64ToUint8Array(base64String) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -26,25 +26,33 @@ export const usePushNotifications = () => {
 
       const reg = await navigator.serviceWorker.ready;
 
-      // If no VAPID key configured, use basic notifications without push server
-      if (!VAPID_PUBLIC_KEY) {
+      // Fetch VAPID public key from server
+      let applicationServerKey;
+      try {
+        const res = await fetch(`${API_BASE}/push/vapid-public-key`);
+        const data = await res.json();
+        if (data.publicKey) applicationServerKey = urlBase64ToUint8Array(data.publicKey);
+      } catch { /* no VAPID configured */ }
+
+      if (!applicationServerKey) {
+        // Basic local notifications without push server
         setSubscription({ basic: true });
         return true;
       }
 
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly:      true,
-        applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-      });
+      let sub = await reg.pushManager.getSubscription();
+      if (!sub) {
+        sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
+      }
       setSubscription(sub);
 
       // Send subscription to backend
       const token = localStorage.getItem("murmur-token");
       if (token) {
-        await fetch((import.meta.env.VITE_API_URL || "/api") + "/push/subscribe", {
+        fetch(`${API_BASE}/push/subscribe`, {
           method:  "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body:    JSON.stringify(sub),
+          body:    JSON.stringify(sub)
         }).catch(() => {});
       }
       return true;
@@ -54,18 +62,19 @@ export const usePushNotifications = () => {
     }
   }, []);
 
-  const showLocalNotification = useCallback((title, body, icon = "/favicon.png") => {
+  const showLocalNotification = useCallback((title, body, icon = "/icons/icon-192.png") => {
     if (permission !== "granted") return;
     navigator.serviceWorker.ready.then((reg) => {
       reg.showNotification(title, {
         body,
         icon,
-        badge: "/favicon.png",
+        badge:   "/icons/icon-192.png",
         vibrate: [200, 100, 200],
-        tag: "murmur-msg",
+        tag:     "murmur-msg",
         renotify: true,
+        data:    { url: "/dashboard" }
       });
-    });
+    }).catch(() => {});
   }, [permission]);
 
   return { permission, subscription, subscribe, showLocalNotification };
