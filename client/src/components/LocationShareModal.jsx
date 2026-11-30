@@ -184,18 +184,18 @@ const LocationShareModal = ({ conversationId, onClose }) => {
               )}
               {!locating && !locError && position && (
                 <>
-                  {/* Map */}
-                  <div className="rounded-2xl overflow-hidden h-48 border border-light-border dark:border-dark-border">
+                  {/* Map — inline px height so Leaflet can read it at init time */}
+                  <div className="rounded-2xl overflow-hidden border border-light-border dark:border-dark-border" style={{ height: 192 }}>
                     <MapContainer
+                      key={`${position.lat},${position.lng}`}
                       center={[position.lat, position.lng]}
                       zoom={15}
-                      style={{ height: "100%", width: "100%" }}
+                      style={{ height: "192px", width: "100%" }}
                       zoomControl={false}
                       attributionControl={false}
                     >
                       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                       <Marker position={[position.lat, position.lng]} icon={pinIcon} />
-                      <MapRecenter lat={position.lat} lng={position.lng} />
                     </MapContainer>
                   </div>
                   {/* Label */}
@@ -245,19 +245,19 @@ const LocationShareModal = ({ conversationId, onClose }) => {
                 </div>
               )}
 
-              {/* Selected place preview */}
+              {/* Selected place preview — explicit px height so tiles render */}
               {position && tab === "search" && (
-                <div className="rounded-2xl overflow-hidden h-40 border border-light-border dark:border-dark-border">
+                <div className="rounded-2xl overflow-hidden border border-light-border dark:border-dark-border" style={{ height: 160 }}>
                   <MapContainer
+                    key={`search-${position.lat},${position.lng}`}
                     center={[position.lat, position.lng]}
                     zoom={15}
-                    style={{ height: "100%", width: "100%" }}
+                    style={{ height: "160px", width: "100%" }}
                     zoomControl={false}
                     attributionControl={false}
                   >
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
                     <Marker position={[position.lat, position.lng]} icon={pinIcon} />
-                    <MapRecenter lat={position.lat} lng={position.lng} />
                   </MapContainer>
                 </div>
               )}

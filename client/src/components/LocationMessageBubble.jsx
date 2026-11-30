@@ -72,12 +72,13 @@ const LocationMessageBubble = ({ message, isMe, conversationId, onStop }) => {
   return (
     <div className="rounded-2xl overflow-hidden border border-light-border/40 dark:border-dark-border/40 w-56 sm:w-64 shadow-soft">
 
-      {/* Map */}
-      <div className="relative h-32">
+      {/* Map — explicit px height so Leaflet tiles render on init */}
+      <div className="relative" style={{ height: 128 }}>
         <MapContainer
+          key={`bubble-${message.id}`}
           center={[lat, lng]}
           zoom={15}
-          style={{ height: "100%", width: "100%" }}
+          style={{ height: "128px", width: "100%" }}
           zoomControl={false}
           attributionControl={false}
           dragging={false}
