@@ -3,6 +3,7 @@ import Conversation from "../models/Conversation.js";
 import Message from "../models/Message.js";
 import User from "../models/User.js";
 import FriendRequest from "../models/FriendRequest.js";
+import mongoose from "mongoose";
 
 const PARTICIPANT_FIELDS = "displayName username profilePicture bio isOnline";
 
@@ -11,25 +12,108 @@ export const getConversations = async (req, res, next) => {
   try {
     const userId = req.userId;
 
-    const conversations = await Conversation.find({ participants: userId })
+    // Fetch user's pinned list and cleared chats in one go
+    const me = await User.findById(userId).select("pinnedConversations clearedChats").lean();
+    const pinnedSet  = new Set((me?.pinnedConversations || []).map(id => id.toString()));
+    const clearedSet = new Set((me?.clearedChats || []).map(e => e.conversationId.toString()));
+
+    const conversations = await Conversation.find({
+      participants: userId,
+      _id: { $nin: [...clearedSet] }
+    })
       .populate("participants", PARTICIPANT_FIELDS)
       .populate({ path: "lastMessage", select: "content messageType status createdAt sender" })
       .sort({ lastMessageAt: -1 })
       .lean();
 
-    // Attach unread count per conversation
-    const withUnread = await Promise.all(
+    // Attach unread count + pinned flag per conversation
+    const withMeta = await Promise.all(
       conversations.map(async (conv) => {
-        const unreadCount = await Message.countDocuments({
-          conversationId: conv._id,
-          receiver: userId,
-          status: { $ne: "seen" }
-        });
-        return { ...conv, unreadCount };
+        const [unreadCount, fallbackMsg] = await Promise.all([
+          Message.countDocuments({
+            conversationId: conv._id,
+            receiver: userId,
+            status: { $ne: "seen" }
+          }),
+          // If lastMessage reference is missing, fetch the most recent one
+          !conv.lastMessage
+            ? Message.findOne({ conversationId: conv._id })
+                .sort({ createdAt: -1 })
+                .select("content messageType status createdAt sender")
+                .lean()
+            : Promise.resolve(null)
+        ]);
+        return {
+          ...conv,
+          lastMessage: conv.lastMessage || fallbackMsg,
+          unreadCount,
+          pinned: pinnedSet.has(conv._id.toString())
+        };
       })
     );
 
-    res.json({ success: true, conversations: withUnread });
+    // Pinned conversations always float to the top
+    withMeta.sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return new Date(b.lastMessageAt) - new Date(a.lastMessageAt);
+    });
+
+    res.json({ success: true, conversations: withMeta });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PATCH /api/conversations/:id/pin  — toggle pin for the calling user only
+export const togglePin = async (req, res, next) => {
+  try {
+    const userId = req.userId;
+    const convId = req.params.id;
+
+    const conv = await Conversation.findOne({ _id: convId, participants: userId });
+    if (!conv) return res.status(404).json({ success: false, message: "Conversation not found" });
+
+    const me = await User.findById(userId).select("pinnedConversations");
+    const oid = new mongoose.Types.ObjectId(convId);
+    const alreadyPinned = me.pinnedConversations.some(id => id.equals(oid));
+
+    if (alreadyPinned) {
+      me.pinnedConversations = me.pinnedConversations.filter(id => !id.equals(oid));
+    } else {
+      me.pinnedConversations.push(oid);
+    }
+    await me.save();
+
+    res.json({ success: true, pinned: !alreadyPinned });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// POST /api/conversations/:id/clear  — hide messages before now for the calling user only
+export const clearChatForUser = async (req, res, next) => {
+  try {
+    const userId = req.userId;
+    const convId = req.params.id;
+
+    const conv = await Conversation.findOne({ _id: convId, participants: userId });
+    if (!conv) return res.status(404).json({ success: false, message: "Conversation not found" });
+
+    const oid = new mongoose.Types.ObjectId(convId);
+    await User.updateOne(
+      { _id: userId, "clearedChats.conversationId": oid },
+      { $set: { "clearedChats.$.clearedAt": new Date() } }
+    ).then(async (result) => {
+      // If no existing entry was updated, push a new one
+      if (result.matchedCount === 0) {
+        await User.updateOne(
+          { _id: userId },
+          { $push: { clearedChats: { conversationId: oid, clearedAt: new Date() } } }
+        );
+      }
+    });
+
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

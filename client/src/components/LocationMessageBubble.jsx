@@ -3,22 +3,24 @@ import React, { useEffect, useRef, useState } from "react";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import { Navigation, Square, ExternalLink } from "lucide-react";
-import { useCall } from "../context/CallContext";
 
-// Custom pin icon
-const pinIcon = L.divIcon({
-  html: `<div style="font-size:24px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.4))">📍</div>`,
-  className: "",
-  iconSize:   [24, 24],
-  iconAnchor: [12, 24]
-});
-
-const liveIcon = L.divIcon({
-  html: `<div style="font-size:22px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.5))">🔴</div>`,
-  className: "",
-  iconSize:   [22, 22],
-  iconAnchor: [11, 11]
-});
+// Lazy icon creation — avoids module-scope Leaflet calls before full init
+let _pinIcon = null;
+let _liveIcon = null;
+const getPinIcon = () => {
+  if (!_pinIcon) _pinIcon = L.divIcon({
+    html: `<div style="font-size:24px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.4))">📍</div>`,
+    className: "", iconSize: [24, 24], iconAnchor: [12, 24]
+  });
+  return _pinIcon;
+};
+const getLiveIcon = () => {
+  if (!_liveIcon) _liveIcon = L.divIcon({
+    html: `<div style="font-size:22px;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,0.5))">🔴</div>`,
+    className: "", iconSize: [22, 22], iconAnchor: [11, 11]
+  });
+  return _liveIcon;
+};
 
 // Moves the map view without animation to follow live location
 const LiveRecenter = ({ lat, lng }) => {
@@ -35,22 +37,27 @@ const LiveRecenter = ({ lat, lng }) => {
 
 const LocationMessageBubble = ({ message, isMe, conversationId, onStop }) => {
   const loc = message.locationData;
-  if (!loc || typeof loc.lat !== "number") return null;
 
-  const [lat, setLat] = useState(loc.lat);
-  const [lng, setLng] = useState(loc.lng);
-  const [stopped, setStopped] = useState(loc.stopped || false);
+  // All hooks must be declared before any early return (Rules of Hooks)
+  const initialLat = loc?.lat ?? 0;
+  const initialLng = loc?.lng ?? 0;
+  const [lat, setLat] = useState(initialLat);
+  const [lng, setLng] = useState(initialLng);
+  const [stopped, setStopped] = useState(loc?.stopped || false);
+
+  useEffect(() => {
+    if (!loc || typeof loc.lat !== "number") return;
+    setLat(loc.lat);
+    setLng(loc.lng);
+    setStopped(loc.stopped || false);
+  }, [loc?.lat, loc?.lng, loc?.stopped]);
+
+  // Guard after all hooks
+  if (!loc || typeof loc.lat !== "number") return null;
 
   // Check if live location has expired
   const isExpired = loc.expiresAt ? new Date(loc.expiresAt) < new Date() : false;
   const isActive  = loc.isLive && !stopped && !isExpired;
-
-  // Listen to live location updates from ChatContext (passed via prop or context)
-  useEffect(() => {
-    setLat(loc.lat);
-    setLng(loc.lng);
-    setStopped(loc.stopped || false);
-  }, [loc.lat, loc.lng, loc.stopped]);
 
   const openInMaps = () => {
     window.open(`https://www.google.com/maps?q=${lat},${lng}`, "_blank", "noopener");
@@ -90,7 +97,7 @@ const LocationMessageBubble = ({ message, isMe, conversationId, onStop }) => {
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           <Marker
             position={[lat, lng]}
-            icon={isActive ? liveIcon : pinIcon}
+            icon={isActive ? getLiveIcon() : getPinIcon()}
           />
           {isActive && <LiveRecenter lat={lat} lng={lng} />}
         </MapContainer>

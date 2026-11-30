@@ -70,7 +70,18 @@ const userSchema = new mongoose.Schema(
       whoCanMessage:   { type: String, enum: ["everyone", "friends"],           default: "friends"  },
       profilePicture:  { type: String, enum: ["everyone", "friends", "nobody"], default: "everyone" },
       bio:             { type: String, enum: ["everyone", "friends", "nobody"], default: "everyone" }
-    }
+    },
+    // Onboarding tour — shown once after first registration
+    onboardingCompleted: { type: Boolean, default: false },
+    // Per-user pinned conversations
+    pinnedConversations: [{ type: mongoose.Schema.Types.ObjectId, ref: "Conversation" }],
+    // Per-user clear-chat timestamps: messages before this date are hidden
+    clearedChats: [
+      {
+        conversationId: { type: mongoose.Schema.Types.ObjectId, ref: "Conversation" },
+        clearedAt:      { type: Date, default: Date.now }
+      }
+    ]
   },
   {
     timestamps: true  // adds createdAt + updatedAt automatically

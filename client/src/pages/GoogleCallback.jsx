@@ -41,17 +41,18 @@ const GoogleCallback = () => {
     api.get("/auth/me")
       .then(({ user }) => {
         const mapped = {
-          id:            user._id,
-          displayName:   user.displayName,
-          username:      user.username,
-          email:         user.email,
-          avatar:        user.profilePicture || "",
-          bio:           user.bio || "",
-          birthdate:     user.birthdate || null,
-          authMethod:    user.authMethod || "google",
-          status:        "online",
-          statusMessage: "Active now",
-          joinedDate:    user.createdAt
+          id:                  user._id,
+          displayName:         user.displayName,
+          username:            user.username,
+          email:               user.email,
+          avatar:              user.profilePicture || "",
+          bio:                 user.bio || "",
+          birthdate:           user.birthdate || null,
+          onboardingCompleted: user.onboardingCompleted || false,
+          authMethod:          user.authMethod || "google",
+          status:              "online",
+          statusMessage:       "Active now",
+          joinedDate:          user.createdAt
             ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
             : "Recently",
           stats: { friends: 0, conversations: 0, mediaShared: 0 }
@@ -60,8 +61,10 @@ const GoogleCallback = () => {
         localStorage.setItem("murmur-auth-session", "true");
         localStorage.setItem("murmur-profile",      JSON.stringify(mapped));
 
-        // New accounts go to profile setup; returning users go to dashboard
-        navigate(isNew ? "/setup-profile" : "/dashboard", { replace: true });
+        // New → profile setup → onboarding; returning with onboarding done → dashboard; else onboarding
+        if (isNew) navigate("/setup-profile", { replace: true });
+        else if (!mapped.onboardingCompleted) navigate("/onboarding", { replace: true });
+        else navigate("/dashboard", { replace: true });
       })
       .catch(() => {
         localStorage.removeItem("murmur-token");

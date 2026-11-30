@@ -40,8 +40,11 @@ const Login = () => {
     const result = await login({ identifier, password, rememberMe });
     setIsLoading(false);
 
-    if (result.success) navigate("/dashboard");
-    else setErrorMessage(result.error || "Login failed. Please check your credentials.");
+    if (result.success) {
+      navigate(result.user?.onboardingCompleted ? "/dashboard" : "/onboarding");
+    } else {
+      setErrorMessage(result.error || "Login failed. Please check your credentials.");
+    }
   };
 
   return (

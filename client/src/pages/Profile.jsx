@@ -19,9 +19,19 @@ import { useChat } from "../context/ChatContext";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 
+// Convert a data-URL to a Blob for FormData upload
+const dataUrlToBlob = (dataUrl) => {
+  const [header, b64] = dataUrl.split(",");
+  const mime = header.match(/:(.*?);/)[1];
+  const bytes = atob(b64);
+  const arr = new Uint8Array(bytes.length);
+  for (let i = 0; i < bytes.length; i++) arr[i] = bytes.charCodeAt(i);
+  return new Blob([arr], { type: mime });
+};
+
 const Profile = () => {
-  const { currentUser, updateProfile, friends, conversations } = useChat();
-  const { logout } = useAuth();
+  const { currentUser, updateProfile: updateLocalProfile, friends, conversations } = useChat();
+  const { logout, updateProfile: updateProfileApi } = useAuth();
   const navigate = useNavigate();
 
   const [isModalOpen, setIsModalOpen]           = useState(false);
@@ -29,14 +39,36 @@ const Profile = () => {
   const [showQRModal, setShowQRModal]           = useState(false);
   const [toastMessage, setToastMessage]         = useState("");
 
-  const handleSaveProfile = (updatedData) => {
-    updateProfile(updatedData);
-    setToastMessage("Profile updated successfully! ✨");
+  const handleSaveProfile = async (updatedData) => {
+    const formData = new FormData();
+    if (updatedData.displayName) formData.append("displayName", updatedData.displayName);
+    if (updatedData.bio !== undefined) formData.append("bio", updatedData.bio);
+
+    // avatar: data-URL → Blob file upload
+    if (updatedData.avatar && updatedData.avatar.startsWith("data:")) {
+      const blob = dataUrlToBlob(updatedData.avatar);
+      formData.append("avatar", blob, "avatar.png");
+    }
+
+    const result = await updateProfileApi(formData);
+    if (result?.success) {
+      // Sync the local chat context user so the UI reflects changes immediately
+      updateLocalProfile({
+        displayName: updatedData.displayName,
+        bio:         updatedData.bio,
+        avatar:      result.user?.avatar || updatedData.avatar,
+        status:      updatedData.status,
+        statusMessage: updatedData.statusMessage,
+      });
+      setToastMessage("Profile updated successfully! ✨");
+    } else {
+      setToastMessage("Could not save profile. Please try again.");
+    }
     setTimeout(() => setToastMessage(""), 3000);
   };
 
   const handleQuickStatusChange = (newStatus) => {
-    updateProfile({ status: newStatus });
+    updateLocalProfile({ status: newStatus });
     setToastMessage(`Status changed to ${newStatus}`);
     setTimeout(() => setToastMessage(""), 2000);
   };

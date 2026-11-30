@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect } from "react";
 import {
   ArrowLeft, MoreVertical, Palette, Trash2, X,
-  AlertTriangle, Image, FileText, Download, Film, Lock, Phone, Video, Search
+  AlertTriangle, Image, FileText, Download, Film, Lock, Phone, Video, Search, Pin, PinOff
 } from "lucide-react";
 import Avatar from "./Avatar";
 import MediaLightbox from "./MediaLightbox";
@@ -24,7 +24,7 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
   const [showMenu, setShowMenu]           = useState(false);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showSearch, setShowSearch]       = useState(false);
-  const { clearChat, activeConversationId, typingIndicators, messages } = useChat();
+  const { clearChat, togglePin, activeConversationId, activeConversation, typingIndicators, messages } = useChat();
   const { startCall, activeCall } = useCall();
   const menuRef = useRef(null);
 
@@ -175,6 +175,15 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
                 >
                   <Image className="w-4 h-4 text-primary" />
                   Conversation Info
+                </button>
+                <button
+                  onClick={() => { togglePin(activeConversationId); setShowMenu(false); }}
+                  className="w-full flex items-center gap-2.5 px-3.5 py-2.5 text-sm text-light-main dark:text-dark-main hover:bg-light-bg dark:hover:bg-dark-bg transition-colors text-left"
+                >
+                  {activeConversation?.pinned
+                    ? <><PinOff className="w-4 h-4 text-amber-500" /> Unpin Chat</>
+                    : <><Pin className="w-4 h-4 text-amber-500" /> Pin Chat</>
+                  }
                 </button>
                 <div className="my-1 h-px bg-light-border/60 dark:bg-dark-border/60 mx-2" />
                 <button

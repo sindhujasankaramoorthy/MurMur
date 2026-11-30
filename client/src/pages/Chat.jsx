@@ -39,7 +39,7 @@ const Chat = ({ onBack }) => {
       )}
 
       {/* Chat Top Header */}
-      <div className="relative z-10">
+      <div className="relative z-20">
         <ChatHeader
           participant={activeParticipant}
           onBack={onBack}

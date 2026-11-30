@@ -95,11 +95,13 @@ const mapConversation = (conv, currentUserId) => {
 
   const rawLastMsg = conv.lastMessage;
   const lastMessage =
-    rawLastMsg && typeof rawLastMsg === "object" && rawLastMsg.content
+    rawLastMsg && typeof rawLastMsg === "object" && rawLastMsg.createdAt
       ? {
-          text:      rawLastMsg.content,
+          text:      rawLastMsg.content || "",
           type:      rawLastMsg.messageType || "text",
-          timestamp: new Date(rawLastMsg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          timestamp: new Date(rawLastMsg.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          status:    rawLastMsg.status || "sent",
+          senderId:  (rawLastMsg.sender?._id || rawLastMsg.sender)?.toString() || null
         }
       : null;
 
@@ -109,7 +111,7 @@ const mapConversation = (conv, currentUserId) => {
     id:           (conv._id || conv.id)?.toString(),
     participantId,
     participant,
-    pinned:       false,
+    pinned:       conv.pinned || false,
     unreadCount:  conv.unreadCount || 0,
     updatedAt:    lastAt
       ? new Date(lastAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
@@ -309,7 +311,9 @@ export const ChatProvider = ({ children, initialUser }) => {
             lastMessage: {
               text:      rawMsg.content || (rawMsg.messageType === "call" ? "📞 Call" : rawMsg.messageType === "location" ? "📍 Location" : ""),
               type:      rawMsg.messageType || "text",
-              timestamp: mapped.timestamp
+              timestamp: mapped.timestamp,
+              status:    mapped.status || "sent",
+              senderId:  mapped.senderId
             },
             updatedAt:   mapped.timestamp,
             updatedAtMs: Date.now()
@@ -347,6 +351,14 @@ export const ChatProvider = ({ children, initialUser }) => {
           m.id === messageId && m.status === "sent" ? { ...m, status: "delivered" } : m
         )
       }));
+      // If this is the last message, update the conversation's lastMessage status too
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId && c.lastMessage?.status === "sent"
+            ? { ...c, lastMessage: { ...c.lastMessage, status: "delivered" } }
+            : c
+        )
+      );
     };
 
     // Bulk delivery (reconnect scenario) — array of { messageId, conversationId }
@@ -373,6 +385,14 @@ export const ChatProvider = ({ children, initialUser }) => {
           m.status !== "read" ? { ...m, status: "read" } : m
         )
       }));
+      // Update lastMessage status in conversation list so tick turns blue
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === convId && c.lastMessage
+            ? { ...c, lastMessage: { ...c.lastMessage, status: "seen" } }
+            : c
+        )
+      );
     };
 
     const handleUserTyping = ({ conversationId }) => {
@@ -680,13 +700,51 @@ export const ChatProvider = ({ children, initialUser }) => {
   }, [socket]);
 
   // ── clearChat ─────────────────────────────────────────────────────────────────
-  const clearChat = useCallback((conversationId) => {
-    setMessages((prev) => ({ ...prev, [conversationId]: [] }));
-    setConversations((prev) =>
-      prev.map((c) =>
-        c.id === conversationId ? { ...c, messages: [], unreadCount: 0 } : c
-      )
-    );
+  const clearChat = useCallback(async (conversationId) => {
+    // Persist on server (per-user — other participant is unaffected)
+    if (isObjectId(conversationId)) {
+      try { await api.post(`/conversations/${conversationId}/clear`); } catch { /* ignore */ }
+    }
+    // Remove from conversation list and clear messages
+    setMessages((prev) => { const next = { ...prev }; delete next[conversationId]; return next; });
+    setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+  }, []);
+
+  // ── togglePin ─────────────────────────────────────────────────────────────────
+  const togglePin = useCallback(async (conversationId) => {
+    if (!isObjectId(conversationId)) return;
+
+    // Optimistic: flip immediately so UI responds without waiting for API
+    const sort = (arr) => [
+      ...arr.filter((c) => c.pinned),
+      ...arr.filter((c) => !c.pinned)
+    ];
+    let prevPinned;
+    setConversations((prev) => {
+      const conv = prev.find((c) => c.id === conversationId);
+      prevPinned = conv?.pinned ?? false;
+      return sort(prev.map((c) =>
+        c.id === conversationId ? { ...c, pinned: !prevPinned } : c
+      ));
+    });
+
+    try {
+      const { pinned } = await api.patch(`/conversations/${conversationId}/pin`, {});
+      // Sync with server truth
+      setConversations((prev) =>
+        sort(prev.map((c) =>
+          c.id === conversationId ? { ...c, pinned } : c
+        ))
+      );
+    } catch (err) {
+      console.error("[togglePin]", err.message);
+      // Revert on failure
+      setConversations((prev) =>
+        sort(prev.map((c) =>
+          c.id === conversationId ? { ...c, pinned: prevPinned } : c
+        ))
+      );
+    }
   }, []);
 
   // ── typing emitters (called from MessageInput) ────────────────────────────────
@@ -907,6 +965,7 @@ export const ChatProvider = ({ children, initialUser }) => {
         editMessage,
         reactToMessage,
         clearChat,
+        togglePin,
         typingIndicators,
         startTyping,
         stopTyping,

@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import {
   Search, Pin, Image as ImageIcon, Mic, FileText, X,
-  MessageSquarePlus, Loader2, UserRound, Phone
+  MessageSquarePlus, Loader2, UserRound, Phone, Check, CheckCheck
 } from "lucide-react";
 import Avatar from "./Avatar";
 import { useChat } from "../context/ChatContext";
@@ -15,7 +15,8 @@ const ConversationList = ({ onSelectChat }) => {
     friends,
     typingIndicators,
     startChatWithUser,
-    conversationsLoading
+    conversationsLoading,
+    currentUser
   } = useChat();
 
   const [searchQuery, setSearchQuery] = useState("");
@@ -55,7 +56,10 @@ const ConversationList = ({ onSelectChat }) => {
     })
     .filter(Boolean);
 
-  const sorted = [...conversationItems].sort((a, b) => (b.updatedAtMs || 0) - (a.updatedAtMs || 0));
+  const sorted = [...conversationItems].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    return (b.updatedAtMs || 0) - (a.updatedAtMs || 0);
+  });
 
   const filtered = sorted.filter((item) => {
     const matchesSearch =
@@ -70,6 +74,12 @@ const ConversationList = ({ onSelectChat }) => {
 
   const unreadCount = conversationItems.filter((i) => i.unreadCount > 0).length;
 
+  const MessageTick = ({ status }) => {
+    if (status === "seen") return <CheckCheck className="w-3.5 h-3.5 text-sky-500 flex-shrink-0" />;
+    if (status === "delivered") return <CheckCheck className="w-3.5 h-3.5 text-light-muted dark:text-dark-muted flex-shrink-0" />;
+    return <Check className="w-3.5 h-3.5 text-light-muted dark:text-dark-muted flex-shrink-0" />;
+  };
+
   const renderMessagePreview = (msg, convId) => {
     if (typingIndicators[convId]) {
       return (
@@ -78,37 +88,45 @@ const ConversationList = ({ onSelectChat }) => {
         </span>
       );
     }
-    if (!msg) return <span className="italic text-light-muted">No messages yet</span>;
+    if (!msg) return null;
+
+    const isMine = msg.senderId && msg.senderId === currentUser?.id;
+
+    let content;
     if (msg.type === "image") {
-      return (
-        <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
-          <ImageIcon className="w-3.5 h-3.5 text-primary" /> Photo
+      content = (
+        <span className="flex items-center gap-1 text-light-muted dark:text-dark-muted">
+          <ImageIcon className="w-3.5 h-3.5 text-primary flex-shrink-0" /> Photo
         </span>
       );
-    }
-    if (msg.type === "voice") {
-      return (
-        <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
-          <Mic className="w-3.5 h-3.5 text-primary" /> Voice note ({msg.voiceDuration || "0:30"})
+    } else if (msg.type === "voice") {
+      content = (
+        <span className="flex items-center gap-1 text-light-muted dark:text-dark-muted">
+          <Mic className="w-3.5 h-3.5 text-primary flex-shrink-0" /> Voice note
         </span>
       );
-    }
-    if (msg.type === "document") {
-      return (
-        <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
-          <FileText className="w-3.5 h-3.5 text-primary" /> {msg.fileName || "Document"}
+    } else if (msg.type === "file" || msg.type === "document") {
+      content = (
+        <span className="flex items-center gap-1 text-light-muted dark:text-dark-muted">
+          <FileText className="w-3.5 h-3.5 text-primary flex-shrink-0" /> Document
         </span>
       );
-    }
-    if (msg.type === "call") {
-      const callType = msg.callData?.callType === "video" ? "Video call" : "Voice call";
-      return (
-        <span className="flex items-center gap-1.5 text-light-muted dark:text-dark-muted">
-          <Phone className="w-3.5 h-3.5 text-primary" /> {callType}
+    } else if (msg.type === "call") {
+      content = (
+        <span className="flex items-center gap-1 text-light-muted dark:text-dark-muted">
+          <Phone className="w-3.5 h-3.5 text-primary flex-shrink-0" /> Call
         </span>
       );
+    } else {
+      content = <span className="truncate">{msg.text}</span>;
     }
-    return <span className="truncate">{msg.text}</span>;
+
+    return (
+      <span className="flex items-center gap-1 min-w-0 overflow-hidden">
+        {isMine && <MessageTick status={msg.status} />}
+        <span className="truncate min-w-0">{content}</span>
+      </span>
+    );
   };
 
   return (

@@ -5,13 +5,15 @@ import L from "leaflet";
 import { X, MapPin, Search, Navigation, Clock, Loader2, AlertCircle } from "lucide-react";
 import { useChat } from "../context/ChatContext";
 
-// Custom pin marker (no image files needed)
-const pinIcon = L.divIcon({
-  html: `<div style="font-size:28px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4))">📍</div>`,
-  className: "",
-  iconSize:   [28, 28],
-  iconAnchor: [14, 28]
-});
+// Lazy icon — avoid module-scope Leaflet call before full init
+let _modalPinIcon = null;
+const getModalPinIcon = () => {
+  if (!_modalPinIcon) _modalPinIcon = L.divIcon({
+    html: `<div style="font-size:28px;line-height:1;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.4))">📍</div>`,
+    className: "", iconSize: [28, 28], iconAnchor: [14, 28]
+  });
+  return _modalPinIcon;
+};
 
 const DURATION_OPTIONS = [
   { label: "One-time",  value: 0,     icon: "📌" },
@@ -195,7 +197,7 @@ const LocationShareModal = ({ conversationId, onClose }) => {
                       attributionControl={false}
                     >
                       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                      <Marker position={[position.lat, position.lng]} icon={pinIcon} />
+                      <Marker position={[position.lat, position.lng]} icon={getModalPinIcon()} />
                     </MapContainer>
                   </div>
                   {/* Label */}
@@ -257,7 +259,7 @@ const LocationShareModal = ({ conversationId, onClose }) => {
                     attributionControl={false}
                   >
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    <Marker position={[position.lat, position.lng]} icon={pinIcon} />
+                    <Marker position={[position.lat, position.lng]} icon={getModalPinIcon()} />
                   </MapContainer>
                 </div>
               )}

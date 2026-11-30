@@ -7,7 +7,8 @@ import {
   verifyRegistrationOTP,
   resendRegistrationOTP,
   login,
-  getMe
+  getMe,
+  completeOnboarding
 } from "../controllers/authController.js";
 import protect from "../middleware/auth.js";
 
@@ -21,6 +22,7 @@ router.post("/register/resend-otp", resendRegistrationOTP);
 // ── Login & session ───────────────────────────────────────────────────────────
 router.post("/login", login);
 router.get("/me",    protect, getMe);
+router.patch("/onboarding/complete", protect, completeOnboarding);
 
 // ── Google OAuth ──────────────────────────────────────────────────────────────
 router.get("/google",

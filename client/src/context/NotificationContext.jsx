@@ -3,6 +3,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useSocket } from "./SocketContext";
 import { useAuth } from "./AuthContext";
 import api from "../api/client";
+import { usePushNotifications } from "../hooks/usePushNotifications";
 
 const NotificationContext = createContext();
 
@@ -13,6 +14,7 @@ export const NotificationProvider = ({ children }) => {
   const { isAuthenticated } = useAuth();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const { showLocalNotification } = usePushNotifications();
 
   // ── Fetch on mount (authenticated) ────────────────────────────────────────
   const fetchNotifications = useCallback(async () => {
@@ -47,10 +49,30 @@ export const NotificationProvider = ({ children }) => {
     const handler = (notif) => {
       setNotifications((prev) => [notif, ...prev].slice(0, 50));
       setUnreadCount((n) => n + 1);
+      // Fire OS notification when app is hidden or minimised
+      if (document.visibilityState === "hidden" || document.hidden) {
+        const title = notif.senderName ? `New message from ${notif.senderName}` : "New message";
+        const body  = notif.message || notif.body || "You have a new message";
+        showLocalNotification(title, body, notif.senderAvatar || "/favicon.png");
+      }
     };
     socket.on("notification", handler);
-    return () => socket.off("notification", handler);
-  }, [socket]);
+    // Also fire on new chat messages when app is backgrounded
+    const msgHandler = (msg) => {
+      if (document.visibilityState === "hidden" || document.hidden) {
+        const sender = msg.senderName || "Someone";
+        const text   = msg.content
+          ? (msg.content.length > 60 ? msg.content.slice(0, 60) + "…" : msg.content)
+          : "Sent you a message";
+        showLocalNotification(`${sender} messaged you`, text);
+      }
+    };
+    socket.on("new_message", msgHandler);
+    return () => {
+      socket.off("notification", handler);
+      socket.off("new_message", msgHandler);
+    };
+  }, [socket, showLocalNotification]);
 
   // ── CRUD helpers ──────────────────────────────────────────────────────────
   const markOneRead = useCallback(async (id) => {

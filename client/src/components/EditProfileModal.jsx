@@ -13,7 +13,7 @@ import {
   FileText
 } from "lucide-react";
 import Avatar from "./Avatar";
-import { SAMPLE_AVATARS } from "../data/mockUsers";
+import { PRESET_AVATARS, presetToDataUrl } from "../data/avatars";
 
 const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   if (!isOpen) return null;
@@ -23,7 +23,8 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   const [bio, setBio] = useState(currentUser.bio || "");
   const [statusMessage, setStatusMessage] = useState(currentUser.statusMessage || "");
   const [status, setStatus] = useState(currentUser.status || "online");
-  const [avatar, setAvatar] = useState(currentUser.avatar || SAMPLE_AVATARS[0]);
+  const [avatar, setAvatar] = useState(currentUser.avatar || "");
+  const [selectedPresetId, setSelectedPresetId] = useState(null);
 
   const [customAvatarUrl, setCustomAvatarUrl] = useState("");
   const [showUrlInput, setShowUrlInput] = useState(false);
@@ -190,30 +191,31 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
                 Preset Avatars:
               </p>
               <div className="flex flex-wrap gap-2.5">
-                {SAMPLE_AVATARS.map((picUrl, idx) => {
-                  const isSelected = avatar === picUrl;
+                {PRESET_AVATARS.map((av) => {
+                  const isSelected = selectedPresetId === av.id;
                   return (
                     <button
-                      key={idx}
+                      key={av.id}
                       type="button"
-                      onClick={() => {
-                        setAvatar(picUrl);
+                      onClick={async () => {
+                        setSelectedPresetId(av.id);
+                        const dataUrl = await presetToDataUrl(av);
+                        setAvatar(dataUrl);
                         setError("");
                       }}
-                      className={`relative rounded-full transition-transform hover:scale-105 p-0.5 ${
-                        isSelected
-                          ? "ring-2 ring-primary scale-105"
-                          : "opacity-80 hover:opacity-100"
+                      className={`relative rounded-2xl overflow-hidden transition-transform hover:scale-110 ${
+                        isSelected ? "ring-2 ring-primary scale-110" : "opacity-80 hover:opacity-100"
                       }`}
+                      title={av.label}
                     >
-                      <img
-                        src={picUrl}
-                        alt={`Preset ${idx + 1}`}
-                        className="w-10 h-10 rounded-full object-cover"
+                      <div
+                        className="w-10 h-10"
+                        style={{ background: av.bg }}
+                        dangerouslySetInnerHTML={{ __html: av.svg }}
                       />
                       {isSelected && (
-                        <span className="absolute inset-0 bg-primary/40 rounded-full flex items-center justify-center text-white">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
+                        <span className="absolute inset-0 bg-primary/30 flex items-center justify-center">
+                          <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
                         </span>
                       )}
                     </button>

@@ -31,6 +31,7 @@ const safeUser = (user) => ({
   bio: user.bio,
   isOnline: user.isOnline,
   authMethod: user.authMethod || "email",
+  onboardingCompleted: user.onboardingCompleted || false,
   createdAt: user.createdAt
 });
 
@@ -349,6 +350,16 @@ export const getMe = async (req, res, next) => {
       return res.status(404).json({ success: false, message: "User not found." });
     }
     res.json({ success: true, user: safeUser(user) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ── PATCH /api/auth/onboarding/complete (protected) ──────────────────────────
+export const completeOnboarding = async (req, res, next) => {
+  try {
+    await User.findByIdAndUpdate(req.userId, { onboardingCompleted: true });
+    res.json({ success: true });
   } catch (err) {
     next(err);
   }

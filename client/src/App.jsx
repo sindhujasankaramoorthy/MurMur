@@ -13,6 +13,7 @@ import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import CallHistory from "./pages/CallHistory";
 import ProfileSetup from "./pages/ProfileSetup";
+import Onboarding from "./pages/Onboarding";
 import GoogleCallback from "./pages/GoogleCallback";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
@@ -21,6 +22,7 @@ import { NotificationProvider } from "./context/NotificationContext";
 import { CallProvider } from "./context/CallContext";
 import IncomingCallModal from "./components/IncomingCallModal";
 import ActiveCallScreen from "./components/ActiveCallScreen";
+import PWAPrompt from "./components/PWAPrompt";
 
 // Spinner shown while the JWT token is being verified on startup
 const AuthSpinner = () => (
@@ -108,6 +110,16 @@ function AppRoutes() {
         }
       />
 
+      {/* Onboarding tour — shown once after profile setup */}
+      <Route
+        path="/onboarding"
+        element={
+          <ProtectedRoute>
+            <Onboarding />
+          </ProtectedRoute>
+        }
+      />
+
       {/* Google OAuth redirect handler — public, handles its own auth */}
       <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
@@ -128,6 +140,7 @@ function App() {
               <AppRoutes />
               <IncomingCallModal />
               <ActiveCallScreen />
+              <PWAPrompt />
             </NotificationProvider>
           </CallProvider>
         </SocketProvider>

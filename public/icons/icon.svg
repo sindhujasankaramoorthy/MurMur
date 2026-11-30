@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="96" fill="#50638F"/>
+  <!-- Owl body -->
+  <ellipse cx="256" cy="330" rx="110" ry="130" fill="#3D5078"/>
+  <ellipse cx="256" cy="355" rx="68" ry="82" fill="#DCD5F7" opacity="0.35"/>
+  <!-- Wings -->
+  <ellipse cx="168" cy="318" rx="52" ry="96" fill="#3D5078"/>
+  <ellipse cx="344" cy="318" rx="52" ry="96" fill="#3D5078"/>
+  <!-- Head -->
+  <circle cx="256" cy="210" r="100" fill="#50638F"/>
+  <!-- Ear tufts -->
+  <polygon points="208,138 180,72 230,130" fill="#3D5078"/>
+  <polygon points="304,138 332,72 282,130" fill="#3D5078"/>
+  <!-- Face disc -->
+  <ellipse cx="256" cy="222" rx="76" ry="66" fill="#DCD5F7" opacity="0.3"/>
+  <!-- Eyes -->
+  <circle cx="220" cy="200" r="34" fill="white"/>
+  <circle cx="292" cy="200" r="34" fill="white"/>
+  <circle cx="220" cy="200" r="22" fill="#1C2033"/>
+  <circle cx="292" cy="200" r="22" fill="#1C2033"/>
+  <circle cx="228" cy="192" r="7" fill="white"/>
+  <circle cx="300" cy="192" r="7" fill="white"/>
+  <!-- Beak -->
+  <polygon points="256,226 236,256 276,256" fill="#E8A844"/>
+  <!-- Feet -->
+  <rect x="220" y="448" width="16" height="30" rx="6" fill="#E8A844"/>
+  <rect x="244" y="448" width="16" height="30" rx="6" fill="#E8A844"/>
+  <rect x="268" y="448" width="16" height="30" rx="6" fill="#E8A844"/>
+</svg>

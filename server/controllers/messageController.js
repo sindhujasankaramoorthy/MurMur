@@ -1,6 +1,7 @@
 // server/controllers/messageController.js
 import Message from "../models/Message.js";
 import Conversation from "../models/Conversation.js";
+import User from "../models/User.js";
 
 // GET /api/messages/:conversationId
 export const getMessages = async (req, res, next) => {
@@ -18,8 +19,17 @@ export const getMessages = async (req, res, next) => {
       return res.status(403).json({ success: false, message: "Conversation not found" });
     }
 
+    // Apply per-user clear-chat filter
+    const me = await User.findById(userId).select("clearedChats").lean();
+    const cleared = (me?.clearedChats || []).find(
+      (c) => c.conversationId.toString() === conversationId
+    );
+
     const query = { conversationId };
     if (before) query.createdAt = { $lt: new Date(before) };
+    if (cleared?.clearedAt) {
+      query.createdAt = { ...(query.createdAt || {}), $gt: cleared.clearedAt };
+    }
 
     const messages = await Message.find(query)
       .populate("sender", "displayName username profilePicture")

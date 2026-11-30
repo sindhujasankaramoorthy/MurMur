@@ -13,6 +13,7 @@ const mapBackendUser = (user) => ({
   avatar: user.profilePicture || "",
   bio: user.bio || "",
   birthdate: user.birthdate || null,
+  onboardingCompleted: user.onboardingCompleted || false,
   status: user.isOnline ? "online" : "offline",
   statusMessage: user.isOnline ? "Active now" : "Offline",
   joinedDate: user.createdAt
@@ -197,6 +198,21 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // ── completeOnboarding ────────────────────────────────────────────────────────
+  const completeOnboarding = async () => {
+    try {
+      await api.patch("/auth/onboarding/complete", {});
+      setAuthUser((prev) => prev ? { ...prev, onboardingCompleted: true } : prev);
+      const stored = localStorage.getItem("murmur-auth-user");
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          localStorage.setItem("murmur-auth-user", JSON.stringify({ ...parsed, onboardingCompleted: true }));
+        } catch { /* ignore */ }
+      }
+    } catch { /* non-fatal — user still proceeds to dashboard */ }
+  };
+
   // ── logout ────────────────────────────────────────────────────────────────────
   const logout = () => {
     clearAuth();
@@ -230,6 +246,7 @@ export const AuthProvider = ({ children }) => {
         verifyOTP,
         resendOTP,
         updateProfile,
+        completeOnboarding,
         logout,
         forgotPassword
       }}

@@ -1,20 +1,25 @@
 // server/utils/email.js
-import { Resend } from "resend";
+import nodemailer from "nodemailer";
 
-let _resend = null;
+let _transporter = null;
 
-const getResend = () => {
-  if (_resend) return _resend;
-  if (!process.env.RESEND_API_KEY) {
-    throw new Error("RESEND_API_KEY is not configured.");
-  }
-  _resend = new Resend(process.env.RESEND_API_KEY);
-  return _resend;
+const getTransporter = () => {
+  if (_transporter) return _transporter;
+  _transporter = nodemailer.createTransport({
+    host:   process.env.SMTP_HOST || "smtp.gmail.com",
+    port:   Number(process.env.SMTP_PORT) || 587,
+    secure: false,
+    auth: {
+      user: process.env.SMTP_USER,
+      pass: process.env.SMTP_PASS,
+    },
+  });
+  return _transporter;
 };
 
 export const sendOTPEmail = async (toEmail, displayName, otp) => {
-  const resend = getResend();
-  const from   = process.env.EMAIL_FROM || "MurMur <onboarding@resend.dev>";
+  const transporter = getTransporter();
+  const from = process.env.SMTP_FROM || `MurMur <${process.env.SMTP_USER}>`;
 
   const html = `
 <!DOCTYPE html>
@@ -29,8 +34,6 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
     <tr>
       <td align="center">
         <table width="100%" style="max-width:480px;background:#1A1A2E;border-radius:24px;border:1px solid #2A2A45;overflow:hidden;">
-
-          <!-- Header -->
           <tr>
             <td style="background:linear-gradient(135deg,#6C63FF,#9B8FFF);padding:32px 40px;text-align:center;">
               <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-0.5px;">
@@ -39,8 +42,6 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
               <div style="color:rgba(255,255,255,0.8);font-size:13px;margin-top:4px;">Email Verification</div>
             </td>
           </tr>
-
-          <!-- Body -->
           <tr>
             <td style="padding:36px 40px;">
               <p style="margin:0 0 8px;font-size:20px;font-weight:700;color:#E8E6F0;">
@@ -49,14 +50,11 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
               <p style="margin:0 0 28px;font-size:14px;color:#9896B0;line-height:1.6;">
                 Use the code below to verify your email address. It expires in <strong style="color:#E8E6F0;">5 minutes</strong>.
               </p>
-
-              <!-- OTP box -->
               <div style="background:#0F0F1A;border:2px solid #6C63FF;border-radius:16px;padding:24px;text-align:center;margin:0 0 28px;">
                 <div style="letter-spacing:12px;font-size:36px;font-weight:900;color:#fff;font-variant-numeric:tabular-nums;">
                   ${otp}
                 </div>
               </div>
-
               <p style="margin:0 0 8px;font-size:12px;color:#9896B0;line-height:1.6;">
                 If you didn't create a MurMur account, you can safely ignore this email.
               </p>
@@ -65,8 +63,6 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
               </p>
             </td>
           </tr>
-
-          <!-- Footer -->
           <tr>
             <td style="padding:20px 40px;border-top:1px solid #2A2A45;text-align:center;">
               <p style="margin:0;font-size:11px;color:#6B6880;">
@@ -74,7 +70,6 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
               </p>
             </td>
           </tr>
-
         </table>
       </td>
     </tr>
@@ -82,11 +77,11 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
 </body>
 </html>`;
 
-  await resend.emails.send({
+  await transporter.sendMail({
     from,
     to:      toEmail,
     subject: `${otp} is your MurMur verification code`,
     text:    `Your MurMur verification code is: ${otp}\n\nIt expires in 5 minutes. If you didn't request this, ignore this email.`,
-    html
+    html,
   });
 };
