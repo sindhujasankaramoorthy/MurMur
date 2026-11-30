@@ -110,11 +110,22 @@ export const CallProvider = ({ children }) => {
       : { audio: true, video: false };
     const stream = await navigator.mediaDevices.getUserMedia(constraints);
     localStream.current = stream;
+    // Video element may not be in DOM yet (renders only after "connected").
+    // We attach it here if already mounted; the callStatus effect below handles the rest.
     if (callType === "video" && localVideoRef.current) {
       localVideoRef.current.srcObject = stream;
+      localVideoRef.current.play().catch(() => {});
     }
     return stream;
   };
+
+  // ── Re-attach local stream when video element mounts (on "connected") ──────
+  useEffect(() => {
+    if (callStatus === "connected" && localStream.current && localVideoRef.current) {
+      localVideoRef.current.srcObject = localStream.current;
+      localVideoRef.current.play().catch(() => {});
+    }
+  }, [callStatus]);
 
   // ── Drain queued ICE candidates ────────────────────────────────────────────
   const drainPendingIce = useCallback(async () => {
@@ -212,7 +223,12 @@ export const CallProvider = ({ children }) => {
       }
       localStream.current.addTrack(newVideoTrack);
 
-      if (localVideoRef.current) localVideoRef.current.srcObject = localStream.current;
+      if (localVideoRef.current) {
+        // null-reset forces the video element to pick up the updated stream
+        localVideoRef.current.srcObject = null;
+        localVideoRef.current.srcObject = localStream.current;
+        localVideoRef.current.play().catch(() => {});
+      }
       setFacingMode(newFacing);
     } catch (err) {
       console.error("[call] switchCamera error:", err);
