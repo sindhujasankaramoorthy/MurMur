@@ -1,9 +1,10 @@
-// server/utils/email.js
+// server/utils/email.js — Brevo (Sendinblue) transactional email
 export const sendOTPEmail = async (toEmail, displayName, otp) => {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) throw new Error("RESEND_API_KEY not set");
+  const apiKey = process.env.BREVO_API_KEY;
+  if (!apiKey) throw new Error("BREVO_API_KEY not set");
 
-  const from = "MurMur <onboarding@resend.dev>";
+  const senderEmail = process.env.SMTP_USER || "noreply@murmur.app";
+  const senderName  = "MurMur";
 
   const html = `
 <!DOCTYPE html>
@@ -61,23 +62,24 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
 </body>
 </html>`;
 
-  const res = await fetch("https://api.resend.com/emails", {
+  const res = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
+      "accept":       "application/json",
+      "api-key":      apiKey,
+      "content-type": "application/json",
     },
     body: JSON.stringify({
-      from,
-      to: [toEmail],
-      subject: `${otp} is your MurMur verification code`,
-      text: `Your MurMur verification code is: ${otp}\n\nIt expires in 5 minutes. If you didn't request this, ignore this email.`,
-      html,
+      sender:      { name: senderName, email: senderEmail },
+      to:          [{ email: toEmail }],
+      subject:     `${otp} is your MurMur verification code`,
+      textContent: `Your MurMur verification code is: ${otp}\n\nIt expires in 5 minutes.`,
+      htmlContent: html,
     }),
   });
 
   if (!res.ok) {
     const err = await res.text();
-    throw new Error(`Resend API error ${res.status}: ${err}`);
+    throw new Error(`Brevo API error ${res.status}: ${err}`);
   }
 };

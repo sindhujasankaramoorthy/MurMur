@@ -102,11 +102,10 @@ export const initRegistration = async (req, res, next) => {
       }
     }
 
-    const otp     = generateOTP();
-    const otpHash = await bcrypt.hash(otp, 10);
+    const otp      = generateOTP();
+    const otpHash  = await bcrypt.hash(otp, 10);
     const otpExpiry = new Date(Date.now() + OTP_TTL_MS);
 
-    // Upsert: replace any existing pending doc for this email
     const pending = await PendingRegistration.findOneAndUpdate(
       { email: cleanEmail },
       {
@@ -119,7 +118,7 @@ export const initRegistration = async (req, res, next) => {
         attempts:    0,
         $inc:        { resendCount: existingPending ? 1 : 0 },
         lastResendAt: existingPending ? new Date() : undefined,
-        createdAt:   new Date()   // reset TTL
+        createdAt:   new Date()
       },
       { upsert: true, new: true, setDefaultsOnInsert: true }
     );
@@ -127,12 +126,11 @@ export const initRegistration = async (req, res, next) => {
     try {
       await sendOTPEmail(cleanEmail, displayName.trim(), otp);
     } catch (emailErr) {
-      // Clean up pending doc so the user can retry once SMTP is fixed
       await PendingRegistration.deleteOne({ _id: pending._id }).catch(() => {});
       console.error("[OTP] Email send failed:", emailErr.message);
       return res.status(503).json({
         success: false,
-        message: "Could not send the verification email. Please check your email address and try again, or contact support."
+        message: "Could not send the verification email. Please try again."
       });
     }
 
