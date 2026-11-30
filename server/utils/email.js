@@ -3,7 +3,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey) throw new Error("RESEND_API_KEY not set");
 
-  const from = process.env.SMTP_FROM || "MurMur <onboarding@resend.dev>";
+  const from = "MurMur <onboarding@resend.dev>";
 
   const html = `
 <!DOCTYPE html>
