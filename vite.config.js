@@ -7,6 +7,12 @@ export default defineConfig({
   optimizeDeps: {
     include: ["jsqr", "qrcode"]
   },
+  build: {
+    commonjsOptions: {
+      include: [/jsqr/, /qrcode/, /node_modules/],
+      transformMixedEsModules: true
+    }
+  },
   server: {
     port: 5173,
     host: true,          // bind to 0.0.0.0 so LAN devices can reach it

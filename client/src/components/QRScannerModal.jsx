@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef, useCallback } from "react";
 import {
   X, Camera, CameraOff, QrCode, Loader2, AlertCircle,
-  UserPlus, UserCheck, Users, Clock, Ban, ScanLine, Keyboard, ImageUp
+  UserPlus, UserCheck, Users, Clock, Ban, ScanLine, Keyboard, Upload
 } from "lucide-react";
 import jsQR from "jsqr";
 import api from "../api/client";
@@ -409,7 +409,7 @@ const QRScannerModal = ({ onClose }) => {
                     onClick={() => fileInputRef.current?.click()}
                     className="flex-1 flex items-center justify-center gap-1.5 py-2.5 rounded-xl bg-light-bg dark:bg-dark-sidebar border border-light-border dark:border-dark-border text-xs font-semibold text-light-main dark:text-dark-main hover:border-primary hover:text-primary transition-colors"
                   >
-                    <ImageUp className="w-3.5 h-3.5" /> Upload QR Image
+                    <Upload className="w-3.5 h-3.5" /> Upload QR Image
                   </button>
                   <button
                     onClick={() => { stopCamera(); setPhase(STATES.MANUAL); setError(""); }}
@@ -447,7 +447,7 @@ const QRScannerModal = ({ onClose }) => {
                       onClick={() => fileInputRef.current?.click()}
                       className="py-3 px-4 rounded-xl border border-light-border dark:border-dark-border text-sm font-semibold text-light-muted hover:bg-light-bg dark:hover:bg-dark-bg transition-colors flex items-center gap-1.5"
                     >
-                      <ImageUp className="w-4 h-4" />
+                      <Upload className="w-4 h-4" />
                     </button>
                     <button
                       type="button"
@@ -475,3 +475,4 @@ const QRScannerModal = ({ onClose }) => {
 };
 
 export default QRScannerModal;
+
