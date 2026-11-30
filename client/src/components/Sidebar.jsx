@@ -42,7 +42,7 @@ const Sidebar = () => {
         </div>
         <div className="hidden xl:block">
           <span className="text-lg font-bold tracking-tight text-light-main dark:text-dark-main">
-            Ping<span className="text-primary">Up</span>
+            Mur<span className="text-primary">Mur</span>
           </span>
         </div>
       </div>
