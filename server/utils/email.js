@@ -14,7 +14,7 @@ const getResend = () => {
 
 export const sendOTPEmail = async (toEmail, displayName, otp) => {
   const resend = getResend();
-  const from   = process.env.EMAIL_FROM || "PingUp <onboarding@resend.dev>";
+  const from   = process.env.EMAIL_FROM || "MurMur <onboarding@resend.dev>";
 
   const html = `
 <!DOCTYPE html>
@@ -22,7 +22,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Verify your PingUp account</title>
+  <title>Verify your MurMur account</title>
 </head>
 <body style="margin:0;padding:0;background:#0F0F1A;font-family:'Segoe UI',system-ui,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="background:#0F0F1A;padding:40px 20px;">
@@ -34,7 +34,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
           <tr>
             <td style="background:linear-gradient(135deg,#6C63FF,#9B8FFF);padding:32px 40px;text-align:center;">
               <div style="font-size:28px;font-weight:900;color:#fff;letter-spacing:-0.5px;">
-                Ping<span style="color:#E0D9FF;">Up</span>
+                Mur<span style="color:#E0D9FF;">Mur</span>
               </div>
               <div style="color:rgba(255,255,255,0.8);font-size:13px;margin-top:4px;">Email Verification</div>
             </td>
@@ -58,7 +58,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
               </div>
 
               <p style="margin:0 0 8px;font-size:12px;color:#9896B0;line-height:1.6;">
-                If you didn't create a PingUp account, you can safely ignore this email.
+                If you didn't create a MurMur account, you can safely ignore this email.
               </p>
               <p style="margin:0;font-size:12px;color:#6B6880;">
                 For security, never share this code with anyone.
@@ -70,7 +70,7 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
           <tr>
             <td style="padding:20px 40px;border-top:1px solid #2A2A45;text-align:center;">
               <p style="margin:0;font-size:11px;color:#6B6880;">
-                © ${new Date().getFullYear()} PingUp. All rights reserved.
+                © ${new Date().getFullYear()} MurMur. All rights reserved.
               </p>
             </td>
           </tr>
@@ -85,8 +85,8 @@ export const sendOTPEmail = async (toEmail, displayName, otp) => {
   await resend.emails.send({
     from,
     to:      toEmail,
-    subject: `${otp} is your PingUp verification code`,
-    text:    `Your PingUp verification code is: ${otp}\n\nIt expires in 5 minutes. If you didn't request this, ignore this email.`,
+    subject: `${otp} is your MurMur verification code`,
+    text:    `Your MurMur verification code is: ${otp}\n\nIt expires in 5 minutes. If you didn't request this, ignore this email.`,
     html
   });
 };

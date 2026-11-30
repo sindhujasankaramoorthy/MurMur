@@ -38,7 +38,7 @@ const Sidebar = () => {
       {/* Brand */}
       <div className="px-3 xl:px-5 py-5 flex items-center justify-center xl:justify-start gap-3 border-b border-light-border/50 dark:border-dark-border/50">
         <div className="w-9 h-9 rounded-xl overflow-hidden shadow-soft flex-shrink-0">
-          <img src="/favicon.png" alt="PingUp" className="w-full h-full object-cover" />
+          <img src="/favicon.png" alt="MurMur" className="w-full h-full object-cover" />
         </div>
         <div className="hidden xl:block">
           <span className="text-lg font-bold tracking-tight text-light-main dark:text-dark-main">

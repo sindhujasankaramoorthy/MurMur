@@ -21,7 +21,7 @@ export const initPassport = () => {
           const name     = profile.displayName ||
                            [profile.name?.givenName, profile.name?.familyName]
                              .filter(Boolean).join(" ") ||
-                           "PingUp User";
+                           "MurMur User";
 
           // ── 1. Existing Google-linked account ─────────────────────────────────
           let user = await User.findOne({ googleId });

@@ -63,7 +63,7 @@ const Login = () => {
         {/* Logo + heading */}
         <div className="flex flex-col items-center text-center mb-7">
           <div className="w-20 h-20 rounded-full overflow-hidden mb-5 shadow-soft ring-4 ring-primary/10">
-            <img src="/favicon.png" alt="PingUp" className="w-full h-full object-cover" />
+            <img src="/favicon.png" alt="MurMur" className="w-full h-full object-cover" />
           </div>
           <h1 className="text-2xl font-extrabold text-light-main dark:text-dark-main leading-snug">
             Hi! It's great to have<br />you here.

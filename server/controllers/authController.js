@@ -222,7 +222,7 @@ export const verifyRegistrationOTP = async (req, res, next) => {
 
     res.status(201).json({
       success: true,
-      message: "Email verified! Welcome to PingUp.",
+      message: "Email verified! Welcome to MurMur.",
       token,
       user: safeUser(user)
     });

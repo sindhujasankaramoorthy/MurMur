@@ -121,8 +121,8 @@ export const AuthProvider = ({ children }) => {
         password
       });
       // Persist session token so OTP page survives a refresh
-      sessionStorage.setItem("pingup-reg-session", data.sessionToken);
-      sessionStorage.setItem("pingup-reg-email",   email.trim().toLowerCase());
+      sessionStorage.setItem("murmur-reg-session", data.sessionToken);
+      sessionStorage.setItem("murmur-reg-email",   email.trim().toLowerCase());
       return {
         success:      true,
         sessionToken: data.sessionToken,
@@ -141,8 +141,8 @@ export const AuthProvider = ({ children }) => {
 
       const mapped = mapBackendUser(data.user);
       persistAuth(mapped, data.token);
-      sessionStorage.removeItem("pingup-reg-session");
-      sessionStorage.removeItem("pingup-reg-email");
+      sessionStorage.removeItem("murmur-reg-session");
+      sessionStorage.removeItem("murmur-reg-email");
 
       setAuthUser(mapped);
       setIsAuthenticated(true);

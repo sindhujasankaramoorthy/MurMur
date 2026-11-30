@@ -44,7 +44,7 @@ app.use(passport.initialize());
 app.get("/api/health", (req, res) => {
   res.json({
     success: true,
-    message: "PingUp backend is running 🚀",
+    message: "MurMur backend is running 🚀",
     version: "1.0.0",
     environment: process.env.NODE_ENV || "development",
     timestamp: new Date().toISOString()
@@ -76,7 +76,7 @@ const start = async () => {
   initSocket(httpServer);
 
   httpServer.listen(PORT, () => {
-    console.log(`\n[Server] PingUp API    → http://localhost:${PORT}/api`);
+    console.log(`\n[Server] MurMur API    → http://localhost:${PORT}/api`);
     console.log(`[Server] Socket.IO     → ws://localhost:${PORT}`);
     console.log(`[Server] Health check  → http://localhost:${PORT}/api/health\n`);
   });

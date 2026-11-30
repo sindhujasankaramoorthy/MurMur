@@ -19,7 +19,7 @@ const QRCodeModal = ({ onClose }) => {
   const [copied,    setCopied]    = useState(false);
   const [shared,    setShared]    = useState(false);
 
-  const QR_DATA = (t) => `pingup://qr/${t}`;
+  const QR_DATA = (t) => `murmur://qr/${t}`;
 
   const drawQR = useCallback(async (t) => {
     if (!canvasRef.current || !t) return;
@@ -75,7 +75,7 @@ const QRCodeModal = ({ onClose }) => {
     if (!canvasRef.current) return;
     const link  = document.createElement("a");
     link.href   = canvasRef.current.toDataURL("image/png");
-    link.download = `pingup-qr-${currentUser?.username || "me"}.png`;
+    link.download = `murmur-qr-${currentUser?.username || "me"}.png`;
     link.click();
   };
 
@@ -85,10 +85,10 @@ const QRCodeModal = ({ onClose }) => {
       try {
         canvasRef.current.toBlob(async (blob) => {
           if (!blob) return;
-          const file = new File([blob], "pingup-qr.png", { type: "image/png" });
+          const file = new File([blob], "murmur-qr.png", { type: "image/png" });
           await navigator.share({
-            title:  `Add ${currentUser?.displayName || "me"} on PingUp`,
-            text:   `Scan this QR code to add me on PingUp!`,
+            title:  `Add ${currentUser?.displayName || "me"} on MurMur`,
+            text:   `Scan this QR code to add me on MurMur!`,
             files:  [file]
           });
           setShared(true);

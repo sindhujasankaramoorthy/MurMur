@@ -9,10 +9,10 @@ import api from "../api/client";
 import Avatar from "./Avatar";
 import { useChat } from "../context/ChatContext";
 
-const QR_PREFIX = "pingup://qr/";
+const QR_PREFIX = "murmur://qr/";
 const TOKEN_RE  = /^[a-f0-9]{32}$/;
 
-// Extract token from "pingup://qr/<token>" or bare token
+// Extract token from "murmur://qr/<token>" or bare token
 const extractToken = (raw) => {
   if (!raw) return null;
   const trimmed = raw.trim();
@@ -141,7 +141,7 @@ const QRScannerModal = ({ onClose }) => {
     e.preventDefault();
     const token = extractToken(manualInput);
     if (!token) {
-      setError("Please enter a valid PingUp QR code or token.");
+      setError("Please enter a valid MurMur QR code or token.");
       return;
     }
     lookupToken(token);
@@ -205,7 +205,7 @@ const QRScannerModal = ({ onClose }) => {
       }
       const token = extractToken(code.data);
       if (!token) {
-        setError("This QR code isn't a PingUp code.");
+        setError("This QR code isn't a MurMur code.");
         setPhase(STATES.ERROR);
         return;
       }
@@ -249,7 +249,7 @@ const QRScannerModal = ({ onClose }) => {
             </div>
             <div>
               <h3 className="text-sm font-bold text-light-main dark:text-dark-main">Scan QR Code</h3>
-              <p className="text-[11px] text-light-muted dark:text-dark-muted">Point camera at a PingUp QR code</p>
+              <p className="text-[11px] text-light-muted dark:text-dark-muted">Point camera at a MurMur QR code</p>
             </div>
           </div>
           <button onClick={onClose} className="p-2 rounded-xl text-light-muted hover:bg-light-bg dark:hover:bg-dark-bg transition-colors">
@@ -430,13 +430,13 @@ const QRScannerModal = ({ onClose }) => {
                   )}
                   <div>
                     <label className="block text-sm font-semibold text-light-main dark:text-dark-main mb-1.5">
-                      PingUp QR Code
+                      MurMur QR Code
                     </label>
                     <input
                       type="text"
                       value={manualInput}
                       onChange={(e) => { setManualInput(e.target.value); setError(""); }}
-                      placeholder="Paste pingup://qr/... or just the token"
+                      placeholder="Paste murmur://qr/... or just the token"
                       className="w-full px-4 py-3 rounded-xl bg-light-bg dark:bg-dark-sidebar border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main placeholder:text-light-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all font-mono"
                       autoFocus
                     />

@@ -146,7 +146,7 @@ const ProfileSetup = () => {
         {saved && (
           <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
-            <span>Profile saved! Taking you to PingUp…</span>
+            <span>Profile saved! Taking you to MurMur…</span>
           </div>
         )}
 

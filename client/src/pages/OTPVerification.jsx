@@ -191,7 +191,7 @@ const OTPVerification = ({ sessionToken, maskedEmail, expiresAt, displayName, on
 
           <div className="text-center space-y-3">
             <div className="w-14 h-14 rounded-full overflow-hidden shadow-soft mx-auto">
-              <img src="/favicon.png" alt="PingUp" className="w-full h-full object-cover" />
+              <img src="/favicon.png" alt="MurMur" className="w-full h-full object-cover" />
             </div>
             <div>
               <h1 className="text-xl font-extrabold tracking-tight text-light-main dark:text-dark-main">
