@@ -88,7 +88,7 @@ const CtrlBtn = ({ onClick, active, activeClass = "bg-white/90 text-gray-900", i
 // ── Main component ─────────────────────────────────────────────────────────────
 const ActiveCallScreen = () => {
   const {
-    activeCall, callStatus, isMuted, isCameraOff, isSpeakerOn,
+    activeCall, callStatus, isMuted, isCameraOff, isSpeakerOn, facingMode,
     duration, endCall, cancelCall, toggleMute, toggleCamera,
     switchCamera, toggleSpeaker, localVideoRef, remoteVideoRef
   } = useCall();
@@ -108,15 +108,16 @@ const ActiveCallScreen = () => {
   return (
     <div className="fixed inset-0 z-[90] overflow-hidden">
 
-      {/* ── Background: local video (fullscreen) or gradient ── */}
+      {/* ── Background: the other person's video (fullscreen) or gradient ──
+           Muted: their audio plays through the hidden <audio> in CallContext, and
+           mobile browsers only autoplay muted video. */}
       {showVideo ? (
         <video
-          ref={localVideoRef}
+          ref={remoteVideoRef}
           autoPlay
           playsInline
           muted
-          className="absolute inset-0 w-full h-full object-cover"
-          style={{ transform: "scaleX(-1)" }}
+          className="absolute inset-0 w-full h-full object-cover bg-black"
         />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-[#1A1D2B] via-[#232840] to-[#2A3047]" />
@@ -135,14 +136,16 @@ const ActiveCallScreen = () => {
         </>
       )}
 
-      {/* ── Remote video PiP (top-right, draggable) ── */}
+      {/* ── Your own camera PiP (top-right, draggable, mirrored like a selfie) ── */}
       {showVideo && (
         <DraggablePip>
           <video
-            ref={remoteVideoRef}
+            ref={localVideoRef}
             autoPlay
             playsInline
+            muted
             className="w-full h-full object-cover"
+            style={facingMode === "user" ? { transform: "scaleX(-1)" } : undefined}
           />
         </DraggablePip>
       )}

@@ -36,6 +36,7 @@ export const CallProvider = ({ children }) => {
   // ── Refs ───────────────────────────────────────────────────────────────────
   const pcRef          = useRef(null);
   const localStream    = useRef(null);
+  const remoteStream   = useRef(null);
   const remoteAudioRef = useRef(null);
   const localVideoRef  = useRef(null);
   const remoteVideoRef = useRef(null);
@@ -52,6 +53,7 @@ export const CallProvider = ({ children }) => {
       localStream.current.getTracks().forEach((t) => t.stop());
       localStream.current = null;
     }
+    remoteStream.current = null;
     if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
     if (remoteVideoRef.current) remoteVideoRef.current.srcObject = null;
     if (localVideoRef.current)  localVideoRef.current.srcObject  = null;
@@ -88,7 +90,9 @@ export const CallProvider = ({ children }) => {
     pc.ontrack = (e) => {
       if (!e.streams[0]) return;
       const stream = e.streams[0];
-      // Always route to remoteVideoRef (handles both audio+video); audio only via remoteAudioRef
+      // Tracks usually arrive before "connected", while the video element isn't mounted yet;
+      // keep the stream so the callStatus effect can attach it once it is.
+      remoteStream.current = stream;
       if (remoteVideoRef.current) {
         remoteVideoRef.current.srcObject = stream;
         remoteVideoRef.current.play().catch(() => {});
@@ -119,11 +123,16 @@ export const CallProvider = ({ children }) => {
     return stream;
   };
 
-  // ── Re-attach local stream when video element mounts (on "connected") ──────
+  // ── Attach both streams when the video elements mount (on "connected") ─────
   useEffect(() => {
-    if (callStatus === "connected" && localStream.current && localVideoRef.current) {
+    if (callStatus !== "connected") return;
+    if (localStream.current && localVideoRef.current) {
       localVideoRef.current.srcObject = localStream.current;
       localVideoRef.current.play().catch(() => {});
+    }
+    if (remoteStream.current && remoteVideoRef.current) {
+      remoteVideoRef.current.srcObject = remoteStream.current;
+      remoteVideoRef.current.play().catch(() => {});
     }
   }, [callStatus]);
 
