@@ -71,15 +71,23 @@ export const usePushNotifications = () => {
   // tag groups notifications (one per chat); url is opened when the notification is tapped
   const showLocalNotification = useCallback((title, body, { icon, tag = "murmur-msg", url = "/dashboard" } = {}) => {
     if (!("Notification" in window) || Notification.permission !== "granted") return;
-    navigator.serviceWorker.ready.then((reg) => {
-      reg.showNotification(title, {
-        body,
+    navigator.serviceWorker.ready.then(async (reg) => {
+      // Chat notifications stack: keep earlier lines of the same chat (same format as sw.js)
+      let lines = [body];
+      let count = 1;
+      if (tag.startsWith("murmur-msg-")) {
+        const [prev] = await reg.getNotifications({ tag });
+        lines = [...(prev?.data?.lines || []), body].slice(-6);
+        count = (prev?.data?.count || 0) + 1;
+      }
+      await reg.showNotification(count > 1 ? `${title} (${count} messages)` : title, {
+        body:     lines.join("\n"),
         icon:     icon || "/icons/icon-192.png",
         badge:    "/icons/icon-192.png",
         vibrate:  [200, 100, 200],
         tag,
         renotify: true,
-        data:     { url }
+        data:     { url, lines, count }
       });
     }).catch(() => {});
   }, []);

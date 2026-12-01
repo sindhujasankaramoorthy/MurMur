@@ -11,6 +11,19 @@ precacheAndRoute(self.__WB_MANIFEST);
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
+// One notification per chat that lists the latest messages instead of replacing them
+const showStacked = async (registration, title, options) => {
+  if (!options.tag?.startsWith("murmur-msg-")) return registration.showNotification(title, options);
+  const [prev] = await registration.getNotifications({ tag: options.tag });
+  const lines = [...(prev?.data?.lines || []), options.body].slice(-6);
+  const total = (prev?.data?.count || 0) + 1;
+  return registration.showNotification(total > 1 ? `${title} (${total} messages)` : title, {
+    ...options,
+    body: lines.join("\n"),
+    data: { ...options.data, lines, count: total }
+  });
+};
+
 // ── Push notification handler ─────────────────────────────────────────────────
 self.addEventListener("push", (event) => {
   if (!event.data) return;
@@ -32,7 +45,7 @@ self.addEventListener("push", (event) => {
   // Tapping opens the app, which shows the ringing call to accept or decline
   if (type === "incoming_call") options.requireInteraction = true;
 
-  event.waitUntil(self.registration.showNotification(title || "MurMur", options));
+  event.waitUntil(showStacked(self.registration, title || "MurMur", options));
 });
 
 // ── Notification click handler ────────────────────────────────────────────────

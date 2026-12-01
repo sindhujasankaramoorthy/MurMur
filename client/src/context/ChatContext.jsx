@@ -593,6 +593,11 @@ export const ChatProvider = ({ children, initialUser }) => {
     );
 
     if (isObjectId(id)) {
+      // Opening the chat clears its stacked notification
+      navigator.serviceWorker?.ready
+        .then((reg) => reg.getNotifications({ tag: `murmur-msg-${id}` }))
+        .then((list) => list.forEach((n) => n.close()))
+        .catch(() => {});
       socket?.emit("join_conversation", id);
       if (getNotifSettings().readReceipts) {
         socket?.emit("mark_message_seen", { conversationId: id });
