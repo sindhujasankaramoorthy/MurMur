@@ -65,8 +65,9 @@ export const AuthProvider = ({ children }) => {
         // Refresh stored user in case profile changed
         localStorage.setItem("murmur-auth-user", JSON.stringify(mapped));
         localStorage.setItem("murmur-profile", JSON.stringify(mapped));
-      } catch {
+      } catch (err) {
         // Token expired, revoked, or server unreachable — clear local session
+        console.error("[Auth] /auth/me failed:", err?.status, err?.message, err);
         clearAuth();
         setIsAuthenticated(false);
         setAuthUser(null);
