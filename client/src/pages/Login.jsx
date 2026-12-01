@@ -1,5 +1,5 @@
 ﻿// client/src/pages/Login.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Mail,
@@ -18,7 +18,28 @@ const Login = () => {
   const { login } = useAuth();
   const { toggleTheme, isDark } = useTheme();
   const navigate = useNavigate();
-  const wasDeleted = new URLSearchParams(window.location.search).get("deleted") === "true";
+  const params = new URLSearchParams(window.location.search);
+  const wasDeleted = params.get("deleted") === "true";
+
+  // Handle Google OAuth redirect: /login?google_token=JWT[&new=1]
+  useEffect(() => {
+    const googleToken = params.get("google_token");
+    const googleError = params.get("google_error");
+    if (googleError) {
+      setErrorMessage(
+        googleError === "email_exists"
+          ? "An account with this email already exists. Please sign in with email and password."
+          : "Google sign-in failed. Please try again."
+      );
+      return;
+    }
+    if (googleToken) {
+      localStorage.setItem("murmur-token", googleToken);
+      localStorage.setItem("murmur-auth-session", "true");
+      const isNew = params.get("new") === "1";
+      window.location.replace(isNew ? "/setup-profile" : "/dashboard");
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const remembered = localStorage.getItem("murmur-remembered-identifier") || "";
 

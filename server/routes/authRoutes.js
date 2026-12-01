@@ -39,13 +39,13 @@ router.get("/google/callback", (req, res, next) => {
 
     if (err) {
       console.error("[Google OAuth] error:", err.message);
-      return res.redirect(`${clientUrl}/auth/google/callback?error=server_error`);
+      return res.redirect(`${clientUrl}/login?google_error=server_error`);
     }
 
     if (!result) {
       // result is false when strategy calls done(null, false, info)
       const reason = info?.message || "google_failed";
-      return res.redirect(`${clientUrl}/auth/google/callback?error=${encodeURIComponent(reason)}`);
+      return res.redirect(`${clientUrl}/login?google_error=${encodeURIComponent(reason)}`);
     }
 
     const { user, isNew } = result;
@@ -60,10 +60,10 @@ router.get("/google/callback", (req, res, next) => {
       expiresIn: process.env.JWT_EXPIRES_IN || "7d"
     });
 
-    const params = new URLSearchParams({ token });
+    const params = new URLSearchParams({ google_token: token });
     if (isNew) params.set("new", "1");
 
-    res.redirect(`${clientUrl}/auth/google/callback?${params.toString()}`);
+    res.redirect(`${clientUrl}/login?${params.toString()}`);
   })(req, res, next);
 });
 
