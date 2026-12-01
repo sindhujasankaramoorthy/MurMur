@@ -18,7 +18,8 @@ const NOTIF_KEY = "murmur-notif-settings";
 const DEFAULT_NOTIF = {
   messagePreview: true,
   soundAlerts: true,
-  desktopNotifications: false,
+  // On by default; the browser permission prompt is still what actually allows them
+  desktopNotifications: true,
   readReceipts: true,
 };
 export const getNotifSettings = () => {
