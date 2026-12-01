@@ -30,7 +30,7 @@ const PORT = process.env.PORT || 5000;
 // In production set NODE_ENV=production and CLIENT_ORIGIN to lock it down.
 app.use(cors({
   origin: process.env.NODE_ENV === "production"
-    ? (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+    ? (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || "http://localhost:5173")
     : (origin, cb) => cb(null, origin || "*"),
   credentials: true
 }));
