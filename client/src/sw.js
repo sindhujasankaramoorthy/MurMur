@@ -5,6 +5,12 @@ import { precacheAndRoute, cleanupOutdatedCaches } from "workbox-precaching";
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
+// Take over as soon as a new version is deployed instead of waiting for every window to
+// close; installed apps then load the new build on their next launch. Only Workbox caches
+// are replaced — localStorage (login session, settings) is untouched.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
 // ── Push notification handler ─────────────────────────────────────────────────
 self.addEventListener("push", (event) => {
   if (!event.data) return;
@@ -23,13 +29,8 @@ self.addEventListener("push", (event) => {
     data:    { url: url || "/dashboard", conversationId, type }
   };
 
-  if (type === "incoming_call") {
-    options.requireInteraction = true; // keep call notification visible
-    options.actions = [
-      { action: "accept",  title: "Accept" },
-      { action: "decline", title: "Decline" }
-    ];
-  }
+  // Tapping opens the app, which shows the ringing call to accept or decline
+  if (type === "incoming_call") options.requireInteraction = true;
 
   event.waitUntil(self.registration.showNotification(title || "MurMur", options));
 });

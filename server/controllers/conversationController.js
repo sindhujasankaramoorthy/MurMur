@@ -15,25 +15,30 @@ export const getConversations = async (req, res, next) => {
     // Fetch user's pinned list and cleared chats in one go
     const me = await User.findById(userId).select("pinnedConversations clearedChats").lean();
     const pinnedSet  = new Set((me?.pinnedConversations || []).map(id => id.toString()));
-    const clearedSet = new Set((me?.clearedChats || []).map(e => e.conversationId.toString()));
+    const clearedAt  = new Map((me?.clearedChats || []).map(e => [e.conversationId.toString(), e.clearedAt]));
 
-    const conversations = await Conversation.find({
-      participants: userId,
-      _id: { $nin: [...clearedSet] }
-    })
+    const allConversations = await Conversation.find({ participants: userId })
       .populate("participants", PARTICIPANT_FIELDS)
       .populate({ path: "lastMessage", select: "content messageType status createdAt sender" })
       .sort({ lastMessageAt: -1 })
       .lean();
 
+    // A cleared chat stays hidden until a newer message arrives
+    const conversations = allConversations.filter((conv) => {
+      const cleared = clearedAt.get(conv._id.toString());
+      return !cleared || (conv.lastMessageAt && conv.lastMessageAt > cleared);
+    });
+
     // Attach unread count + pinned flag per conversation
     const withMeta = await Promise.all(
       conversations.map(async (conv) => {
+        const cleared = clearedAt.get(conv._id.toString());
         const [unreadCount, fallbackMsg] = await Promise.all([
           Message.countDocuments({
             conversationId: conv._id,
             receiver: userId,
-            status: { $ne: "seen" }
+            status: { $ne: "seen" },
+            ...(cleared && { createdAt: { $gt: cleared } })
           }),
           // If lastMessage reference is missing, fetch the most recent one
           !conv.lastMessage

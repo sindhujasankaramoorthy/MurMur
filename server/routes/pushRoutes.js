@@ -21,6 +21,12 @@ router.post("/subscribe", protect, async (req, res) => {
     const user = await User.findById(req.userId);
     if (!user) return res.status(404).json({ success: false });
 
+    // A device belongs to one account at a time: whoever subscribes it last
+    await User.updateMany(
+      { _id: { $ne: req.userId }, "pushSubscriptions.endpoint": endpoint },
+      { $pull: { pushSubscriptions: { endpoint } } }
+    );
+
     // Replace existing subscription for this endpoint (re-subscribe idempotently)
     user.pushSubscriptions = [
       ...user.pushSubscriptions.filter((s) => s.endpoint !== endpoint),

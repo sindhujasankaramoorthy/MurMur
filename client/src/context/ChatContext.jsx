@@ -338,7 +338,7 @@ export const ChatProvider = ({ children, initialUser }) => {
       }
 
       // Auto-mark as seen if this conversation is currently open and read receipts enabled
-      if (!isMine && isActiveConv && getNotifSettings().readReceipts) {
+      if (!isMine && isActiveConv && document.visibilityState === "visible" && getNotifSettings().readReceipts) {
         socket?.emit("mark_message_seen", { conversationId: convId });
       }
     };
@@ -542,6 +542,32 @@ export const ChatProvider = ({ children, initialUser }) => {
     if (!socket || !activeConversationId) return;
     socket.emit("join_conversation", activeConversationId);
   }, [socket, activeConversationId]);
+
+  // After a reconnect, fetch what arrived while offline; mark read only once the chat is visible
+  useEffect(() => {
+    if (!socket) return;
+    const markActiveSeen = () => {
+      const id = activeConversationIdRef.current;
+      if (id && isObjectId(id) && document.visibilityState === "visible" && getNotifSettings().readReceipts) {
+        socket.emit("mark_message_seen", { conversationId: id });
+      }
+    };
+    const onReconnect = () => {
+      loadConversations();
+      const id = activeConversationIdRef.current;
+      if (id && isObjectId(id)) {
+        socket.emit("join_conversation", id);
+        loadMessages(id);
+      }
+      markActiveSeen();
+    };
+    socket.io.on("reconnect", onReconnect);
+    document.addEventListener("visibilitychange", markActiveSeen);
+    return () => {
+      socket.io.off("reconnect", onReconnect);
+      document.removeEventListener("visibilitychange", markActiveSeen);
+    };
+  }, [socket, loadConversations]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── Load messages for a conversation ─────────────────────────────────────────
   const loadMessages = useCallback(async (conversationId) => {

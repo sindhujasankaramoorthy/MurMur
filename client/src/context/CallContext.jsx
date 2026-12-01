@@ -153,17 +153,23 @@ export const CallProvider = ({ children }) => {
     setIncomingCall(null);
     setActiveCall({ callId, peerId: callerId, peerName: callerName, peerAvatar: callerAvatar, type, role: "recipient" });
     setCallStatus("connecting");
-    socket.emit("call_accept", { callId });
 
+    // Be ready for the caller's offer before telling them we accepted, otherwise it is dropped
     try {
       const pc = await createPC(callId);
       const stream = await getStream(type, facingMode);
       stream.getTracks().forEach((t) => pc.addTrack(t, stream));
     } catch (err) {
       console.error("[call] accept error:", err);
-      endCall();
+      socket.emit("call_decline", { callId });
+      cleanup();
+      setActiveCall(null);
+      setCallStatus("error");
+      setTimeout(() => setCallStatus(null), 3000);
+      return;
     }
-  }, [incomingCall, socket, createPC, facingMode]);
+    socket.emit("call_accept", { callId });
+  }, [incomingCall, socket, createPC, facingMode, cleanup]);
 
   const declineCall = useCallback(() => {
     if (!incomingCall || !socket) return;

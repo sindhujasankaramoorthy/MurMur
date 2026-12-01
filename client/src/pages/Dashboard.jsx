@@ -1,16 +1,27 @@
 // client/src/pages/Dashboard.jsx
-import React, { useState } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import React, { useState, useEffect } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
 import BottomNav from "../components/BottomNav";
 import ConversationList from "../components/ConversationList";
 import Chat from "./Chat";
-import { ChatProvider } from "../context/ChatContext";
+import { ChatProvider, useChat } from "../context/ChatContext";
 import { useAuth } from "../context/AuthContext";
 
 const DashboardContent = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const { selectConversation } = useChat();
   const [mobileShowChat, setMobileShowChat] = useState(false);
+
+  // Notification taps open /dashboard/chat?conv=<id>
+  const convParam = new URLSearchParams(location.search).get("conv");
+  useEffect(() => {
+    if (!convParam || !/^[0-9a-f]{24}$/.test(convParam)) return;
+    selectConversation(convParam);
+    setMobileShowChat(true);
+    navigate("/dashboard/chat", { replace: true });
+  }, [convParam]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isChatRoute =
     location.pathname === "/dashboard" || location.pathname === "/dashboard/chat";

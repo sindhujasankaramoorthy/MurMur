@@ -324,9 +324,6 @@ export const login = async (req, res, next) => {
       });
     }
 
-    user.isOnline = true;
-    await user.save({ validateBeforeSave: false });
-
     const token = signToken(user._id);
 
     res.json({

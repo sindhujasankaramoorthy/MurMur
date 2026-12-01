@@ -36,11 +36,12 @@ export const SocketProvider = ({ children }) => {
     const token = localStorage.getItem("murmur-token");
     if (!token) return;
 
+    // Keep retrying forever (capped backoff): a phone can be offline for minutes
     const instance = io(SOCKET_URL, {
       auth: { token },
       transports: ["websocket", "polling"],
-      reconnectionAttempts: 5,
-      reconnectionDelay: 1500
+      reconnectionDelay: 1500,
+      reconnectionDelayMax: 10000
     });
 
     instance.on("connect", () => {
@@ -49,6 +50,11 @@ export const SocketProvider = ({ children }) => {
 
     instance.on("disconnect", () => {
       setIsConnected(false);
+    });
+
+    // The server sends the full list of online friends on every (re)connect
+    instance.on("online_users", (ids) => {
+      setOnlineUserIds(new Set(Array.isArray(ids) ? ids : []));
     });
 
     instance.on("user_online", (userId) => {
@@ -66,7 +72,17 @@ export const SocketProvider = ({ children }) => {
     socketRef.current = instance;
     setSocket(instance);
 
+    // Don't wait for the backoff timer when the network or the app comes back
+    const reconnectNow = () => {
+      if (!instance.connected && navigator.onLine) instance.connect();
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") reconnectNow(); };
+    window.addEventListener("online", reconnectNow);
+    document.addEventListener("visibilitychange", onVisible);
+
     return () => {
+      window.removeEventListener("online", reconnectNow);
+      document.removeEventListener("visibilitychange", onVisible);
       instance.disconnect();
       socketRef.current = null;
       setSocket(null);

@@ -6,7 +6,7 @@ import passport from "passport";
 import { initPassport } from "./config/passport.js";
 import cors from "cors";
 import connectDB from "./config/db.js";
-import { initSocket } from "./socket/index.js";
+import { initSocket, resetPresence } from "./socket/index.js";
 import authRoutes from "./routes/authRoutes.js";
 import conversationRoutes from "./routes/conversationRoutes.js";
 import messageRoutes from "./routes/messageRoutes.js";
@@ -73,6 +73,7 @@ app.use(errorHandler);
 // ── Boot ──────────────────────────────────────────────────────────────────────
 const start = async () => {
   await connectDB();
+  await resetPresence();
 
   const httpServer = createServer(app);
   initSocket(httpServer);

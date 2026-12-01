@@ -50,12 +50,6 @@ router.get("/google/callback", (req, res, next) => {
 
     const { user, isNew } = result;
 
-    // Mark online
-    try {
-      user.isOnline = true;
-      await user.save({ validateBeforeSave: false });
-    } catch { /* non-critical */ }
-
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
       expiresIn: process.env.JWT_EXPIRES_IN || "7d"
     });

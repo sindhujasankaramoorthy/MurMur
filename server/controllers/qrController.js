@@ -6,16 +6,20 @@ import FriendRequest from "../models/FriendRequest.js";
 const generateToken = () => crypto.randomBytes(16).toString("hex"); // 32-char hex
 
 // ── Simple in-memory rate limiter for QR lookups ──────────────────────────────
-const lookupRateMap = new Map(); // ip → { count, resetAt }
+// Keyed by user, not IP: behind Render's proxy every client shares the proxy's address.
+const lookupRateMap = new Map(); // userId → { count, resetAt }
 export const qrLookupRateLimit = (req, res, next) => {
-  const ip  = req.ip || req.socket.remoteAddress || "unknown";
+  const key = req.userId;
   const now = Date.now();
-  let entry = lookupRateMap.get(ip);
+  let entry = lookupRateMap.get(key);
   if (!entry || now > entry.resetAt) {
+    if (lookupRateMap.size > 10_000) {
+      for (const [k, v] of lookupRateMap) if (now > v.resetAt) lookupRateMap.delete(k);
+    }
     entry = { count: 0, resetAt: now + 60_000 };
   }
   entry.count++;
-  lookupRateMap.set(ip, entry);
+  lookupRateMap.set(key, entry);
   if (entry.count > 15) {
     return res.status(429).json({ success: false, message: "Too many QR lookups. Please wait a minute." });
   }

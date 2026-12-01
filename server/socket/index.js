@@ -10,12 +10,41 @@ import FriendRequest from "../models/FriendRequest.js";
 import Call from "../models/Call.js";
 import { sendPushToUser } from "../utils/push.js";
 
-// callId → { callerId, recipientId, type, startedAt, timeout, answered, answeredAt }
+// callId → { callerId, recipientId, type, startedAt, timeout, answered, answeredAt,
+//            callerSocketId, recipientSocketId, graceTimer }
 const activeCalls = new Map();
+
+const RING_TIMEOUT_MS      = 30_000;
+const CALL_ACK_TIMEOUT_MS  = 2_000;
+// How long a dropped socket may take to come back before an active call is ended
+const CALL_GRACE_MS        = 10_000;
+// A connected device that hasn't acknowledged a message by then is treated as asleep → push
+const DELIVERY_ACK_WAIT_MS = 4_000;
 
 // userId → Set of socketIds (supports multiple tabs)
 const onlineUsers = new Map();
 let _io = null;
+
+// No process survives a restart, so nobody can be online until their socket reconnects
+export const resetPresence = () =>
+  User.updateMany({ isOnline: true }, { isOnline: false, lastSeenAt: new Date() }).catch(() => {});
+
+const getFriendIds = async (userId) => {
+  const rows = await FriendRequest.find({
+    status: "accepted",
+    $or: [{ sender: userId }, { receiver: userId }]
+  }).select("sender receiver").lean();
+  return rows.map((r) => (r.sender.toString() === userId ? r.receiver : r.sender).toString());
+};
+
+const emitToFriends = async (io, userId, event) => {
+  try {
+    const me = await User.findById(userId).select("privacy.onlineStatus").lean();
+    if (me?.privacy?.onlineStatus === "nobody") return;
+    const friendIds = await getFriendIds(userId);
+    if (friendIds.length) io.to(friendIds.map((id) => `user:${id}`)).emit(event, userId);
+  } catch { /* non-fatal */ }
+};
 
 export const getIO = () => {
   if (!_io) throw new Error("Socket.IO not yet initialized");
@@ -41,6 +70,13 @@ const removeOnlineUser = (userId, socketId) => {
 export const isUserOnline = (userId) => {
   const s = onlineUsers.get(userId?.toString());
   return s ? s.size > 0 : false;
+};
+
+const findActiveCallForUser = (uid) => {
+  for (const [callId, call] of activeCalls) {
+    if (call.callerId === uid || call.recipientId === uid) return callId;
+  }
+  return null;
 };
 
 // ── Create a "call" message in the shared conversation ──────────────────────
@@ -70,23 +106,35 @@ const createCallMessage = async (io, callerId, recipientId, callData) => {
 
     await msg.populate("sender", "displayName username profilePicture");
     const payload = msg.toObject();
-    io.to(`conv:${conv._id}`).emit("new_message", payload);
-    io.to(`user:${callerId}`).emit("new_message", payload);
-    io.to(`user:${recipientId}`).emit("new_message", payload);
+    // Array of rooms → each socket receives the event once even if it is in several
+    io.to([`user:${callerId}`, `user:${recipientId}`]).emit("new_message", payload);
 
-    // Notify recipient for missed/declined calls
-    if (callData.status === "missed" || callData.status === "declined") {
+    // Only a call nobody answered is "missed"; a declined call was seen by the recipient
+    if (callData.status === "missed") {
       try {
-        const callerUser = await User.findById(callerId).select("displayName").lean();
+        const callerUser = await User.findById(callerId).select("displayName profilePicture").lean();
+        const text = `Missed ${callData.callType || "voice"} call from ${callerUser?.displayName || "Someone"}`;
         const notif = await Notification.create({
           recipient: recipientId,
           sender:    callerId,
           type:      "missed_call",
-          message:   `Missed ${callData.callType || "voice"} call from ${callerUser?.displayName || "Someone"}`,
+          message:   text,
           relatedId: conv._id
         });
         await notif.populate("sender", "displayName username profilePicture");
         io.to(`user:${recipientId}`).emit("notification", notif.toObject());
+
+        if (!isUserOnline(recipientId)) {
+          const recipientDoc = await User.findById(recipientId).select("pushSubscriptions");
+          sendPushToUser(recipientDoc, {
+            type:           "missed_call",
+            title:          "Missed call",
+            body:           text,
+            icon:           callerUser?.profilePicture || "/icons/icon-192.png",
+            conversationId: conv._id.toString(),
+            url:            `/dashboard/chat?conv=${conv._id}`
+          }).catch(() => {});
+        }
       } catch { /* non-fatal */ }
     }
   } catch (err) {
@@ -98,10 +146,13 @@ export const initSocket = (httpServer) => {
   _io = new Server(httpServer, {
     cors: {
       origin: process.env.NODE_ENV === "production"
-        ? (process.env.CLIENT_ORIGIN || "http://localhost:5173")
+        ? (process.env.CLIENT_URL || process.env.CLIENT_ORIGIN || "http://localhost:5173")
         : (origin, cb) => cb(null, origin || "*"),
       credentials: true
-    }
+    },
+    // Detect phones that vanished (backgrounded, lost signal) within ~20s instead of ~45s
+    pingInterval: 10_000,
+    pingTimeout:  10_000
   });
   const io = _io;
 
@@ -118,38 +169,137 @@ export const initSocket = (httpServer) => {
     }
   });
 
-  io.on("connection", async (socket) => {
+  // Send call events to the device taking part; fall back to every device of that user
+  const toCaller    = (call) => io.to(call.callerSocketId || `user:${call.callerId}`);
+  const toRecipient = (call) => io.to(call.recipientSocketId || `user:${call.recipientId}`);
+
+  const startRingTimeout = (callId) => {
+    const call = activeCalls.get(callId);
+    if (!call) return;
+    clearTimeout(call.timeout);
+    call.timeout = setTimeout(() => {
+      const c = activeCalls.get(callId);
+      if (!c || c.answered) return;
+      activeCalls.delete(callId);
+      toCaller(c).emit("call_timeout", { callId });
+      io.to(`user:${c.recipientId}`).emit("call_cancelled", { callId });
+      Call.create({
+        callId, caller: c.callerId, recipient: c.recipientId,
+        type: c.type, status: "missed", startedAt: c.startedAt
+      }).catch(() => {});
+      createCallMessage(io, c.callerId, c.recipientId, {
+        callId, callType: c.type, status: "missed", duration: 0
+      });
+    }, Math.max(0, RING_TIMEOUT_MS - (Date.now() - call.startedAt.getTime())));
+  };
+
+  const finishCall = (callId, reason) => {
+    const call = activeCalls.get(callId);
+    if (!call) return;
+    clearTimeout(call.timeout);
+    clearTimeout(call.graceTimer);
+    activeCalls.delete(callId);
+
+    const endedAt  = new Date();
+    const duration = call.answeredAt ? Math.round((endedAt - call.answeredAt) / 1000) : 0;
+    const payload  = { callId, duration, ...(reason && { reason }) };
+    toCaller(call).emit("call_ended", payload);
+    toRecipient(call).emit("call_ended", payload);
+
+    const callStatus = call.answered ? "completed" : "missed";
+    Call.create({
+      callId, caller: call.callerId, recipient: call.recipientId,
+      type: call.type, status: callStatus,
+      startedAt: call.startedAt, answeredAt: call.answeredAt, endedAt, duration
+    }).catch(() => {});
+    createCallMessage(io, call.callerId, call.recipientId, {
+      callId, callType: call.type, status: callStatus, duration
+    });
+  };
+
+  const sendIncomingCall = async (callId, sockets) => {
+    const call = activeCalls.get(callId);
+    if (!call) return { delivered: false };
+    const caller = await User.findById(call.callerId).select("displayName profilePicture").lean();
+    const payload = {
+      callId,
+      callerId:     call.callerId,
+      callerName:   caller?.displayName || "Unknown",
+      callerAvatar: caller?.profilePicture || "",
+      type:         call.type
+    };
+    // Ring every device; one ack is enough to know the call reached the user
+    const acks = await Promise.all(sockets.map((s) =>
+      new Promise((resolve) => {
+        s.timeout(CALL_ACK_TIMEOUT_MS).emit("call_incoming", payload, (err) => resolve(!err));
+      })
+    ));
+    return { delivered: acks.some(Boolean), caller };
+  };
+
+  io.on("connection", (socket) => {
     const userId = socket.userId;
+    const firstSocket = !onlineUsers.has(userId);
+    const connectedAt = new Date();
 
     // Personal notification room
     socket.join(`user:${userId}`);
     addOnlineUser(userId, socket.id);
 
-    try {
-      await User.findByIdAndUpdate(userId, { isOnline: true });
-    } catch { /* non-fatal */ }
+    // Handlers are registered before any await below, so no early event or disconnect is lost
+    socket.once("disconnect", () => onDisconnect());
+    setImmediate(async () => {
+      if (!isUserOnline(userId)) return; // already disconnected again
+      try {
+        await User.findByIdAndUpdate(userId, { isOnline: true });
+      } catch { /* non-fatal */ }
 
-    // Tell everyone else this user came online
-    socket.broadcast.emit("user_online", userId);
+      if (firstSocket) emitToFriends(io, userId, "user_online");
 
-    // ── Deliver pending messages ───────────────────────────────────────────────
-    // Any message where receiver=me and status still "sent" → mark delivered
-    try {
-      const pendingMsgs = await Message.find({ receiver: userId, status: "sent" }).lean();
-      if (pendingMsgs.length > 0) {
-        await Message.updateMany({ receiver: userId, status: "sent" }, { status: "delivered" });
-        // Group by sender and notify each sender
-        const bySender = {};
-        for (const m of pendingMsgs) {
-          const sid = m.sender.toString();
-          if (!bySender[sid]) bySender[sid] = [];
-          bySender[sid].push({ messageId: m._id.toString(), conversationId: m.conversationId.toString() });
+      // Which friends are online right now (events only cover changes after this point)
+      try {
+        const friendIds = await getFriendIds(userId);
+        const visible = await User.find({
+          _id: { $in: friendIds.filter(isUserOnline) },
+          "privacy.onlineStatus": { $ne: "nobody" }
+        }).select("_id").lean();
+        socket.emit("online_users", visible.map((u) => u._id.toString()));
+      } catch { /* non-fatal */ }
+
+      // ── Deliver pending messages ─────────────────────────────────────────────
+      // Backlog from before this connection reaches the device via the conversation list it
+      // loads now; anything newer arrives as new_message and is confirmed by the device's ack.
+      try {
+        const backlog = { receiver: userId, status: "sent", createdAt: { $lt: connectedAt } };
+        const pendingMsgs = await Message.find(backlog).lean();
+        if (pendingMsgs.length > 0) {
+          await Message.updateMany({ _id: { $in: pendingMsgs.map((m) => m._id) }, status: "sent" }, { status: "delivered" });
+          const bySender = {};
+          for (const m of pendingMsgs) {
+            const sid = m.sender.toString();
+            if (!bySender[sid]) bySender[sid] = [];
+            bySender[sid].push({ messageId: m._id.toString(), conversationId: m.conversationId.toString() });
+          }
+          for (const [senderId, deliveries] of Object.entries(bySender)) {
+            io.to(`user:${senderId}`).emit("messages_delivered", { deliveries });
+          }
         }
-        for (const [senderId, deliveries] of Object.entries(bySender)) {
-          io.to(`user:${senderId}`).emit("messages_delivered", { deliveries });
+      } catch { /* non-fatal */ }
+
+      // ── Calls: resume after a brief drop, or ring a device opened from a push ──
+      for (const [callId, call] of activeCalls) {
+        if (call.graceTimer && (call.callerId === userId || call.recipientId === userId)) {
+          clearTimeout(call.graceTimer);
+          call.graceTimer = null;
+          if (call.callerId === userId) call.callerSocketId = socket.id;
+          else call.recipientSocketId = socket.id;
+        } else if (!call.answered && call.recipientId === userId) {
+          sendIncomingCall(callId, [socket])
+            .then(({ delivered }) => { if (delivered && activeCalls.has(callId)) toCaller(call).emit("call_ringing", { callId }); })
+            .catch(() => {});
         }
       }
-    } catch { /* non-fatal */ }
+    });
 
     // ── join_conversation ────────────────────────────────────────────────────
     socket.on("join_conversation", async (conversationId) => {
@@ -245,20 +395,9 @@ export const initSocket = (httpServer) => {
 
         const payload = { ...message.toObject(), tempId: tempId ?? null };
 
-        // Deliver to conversation room (both users who have it open)
-        io.to(`conv:${conversationId}`).emit("new_message", payload);
-
-        // Deliver to receiver's personal room
-        io.to(`user:${receiverId}`).emit("new_message", payload);
-
-        // If recipient is online right now, mark as delivered immediately
-        if (isUserOnline(receiverId.toString())) {
-          await Message.findByIdAndUpdate(message._id, { status: "delivered" });
-          socket.emit("message_delivered", {
-            messageId:      message._id.toString(),
-            conversationId: conversationId.toString()
-          });
-        }
+        // Every device of both users, once each. The status stays "sent" (one grey tick)
+        // until a recipient device acknowledges with message_delivery_ack.
+        io.to([`user:${receiverId}`, `user:${userId}`]).emit("new_message", payload);
 
         // In-app + push notification
         try {
@@ -279,19 +418,28 @@ export const initSocket = (httpServer) => {
             conversationId: conversationId.toString()
           });
 
-          // Web Push for offline / backgrounded users
-          if (!isUserOnline(receiverId.toString())) {
+          // Web Push when no device will show it: offline now, or connected but asleep (no ack)
+          const sendPush = async () => {
             const recipientDoc = await User.findById(receiverId).select("pushSubscriptions");
-            if (recipientDoc?.pushSubscriptions?.length) {
-              sendPushToUser(recipientDoc, {
-                type:          "new_message",
-                title:         sender?.displayName || "New message",
-                body:          preview,
-                icon:          sender?.profilePicture || "/icons/icon-192.png",
-                conversationId: conversationId.toString(),
-                url:           `/dashboard/chat?conv=${conversationId}`
-              }).catch(() => {});
-            }
+            if (!recipientDoc?.pushSubscriptions?.length) return;
+            await sendPushToUser(recipientDoc, {
+              type:           "new_message",
+              title:          sender?.displayName || "New message",
+              body:           preview,
+              icon:           sender?.profilePicture || "/icons/icon-192.png",
+              conversationId: conversationId.toString(),
+              url:            `/dashboard/chat?conv=${conversationId}`
+            });
+          };
+          if (!isUserOnline(receiverId.toString())) {
+            sendPush().catch(() => {});
+          } else {
+            setTimeout(async () => {
+              try {
+                const still = await Message.exists({ _id: message._id, status: "sent" });
+                if (still) await sendPush();
+              } catch { /* non-fatal */ }
+            }, DELIVERY_ACK_WAIT_MS);
           }
         } catch { /* non-fatal */ }
 
@@ -312,6 +460,7 @@ export const initSocket = (httpServer) => {
           { new: true }
         );
         if (!msg) return;
+        // Several recipient devices may ack; only the first one changes the status
         io.to(`user:${msg.sender}`).emit("message_delivered", {
           messageId:      messageId.toString(),
           conversationId: (conversationId || msg.conversationId).toString()
@@ -381,8 +530,7 @@ export const initSocket = (httpServer) => {
           reactions:      reactions.map(r => ({ userId: r.userId.toString(), emoji: r.emoji }))
         };
 
-        io.to(`conv:${message.conversationId}`).emit("message_reaction", payload);
-        if (receiverId) io.to(`user:${receiverId}`).emit("message_reaction", payload);
+        io.to([`user:${userId}`, `user:${receiverId}`]).emit("message_reaction", payload);
       } catch (err) {
         console.error("[socket] react_message error:", err.message);
       }
@@ -415,8 +563,7 @@ export const initSocket = (httpServer) => {
           editedAt:       message.editedAt
         };
 
-        io.to(`conv:${message.conversationId}`).emit("message_edited", payload);
-        if (receiverId) io.to(`user:${receiverId}`).emit("message_edited", payload);
+        io.to([`user:${userId}`, `user:${receiverId}`]).emit("message_edited", payload);
       } catch (err) {
         console.error("[socket] edit_message error:", err.message);
       }
@@ -446,8 +593,7 @@ export const initSocket = (httpServer) => {
         const receiverId = conv.participants.find(p => p.toString() !== userId);
         const payload = { messageId, conversationId, deletedForEveryone: true };
 
-        io.to(`conv:${conversationId}`).emit("message_deleted", payload);
-        if (receiverId) io.to(`user:${receiverId}`).emit("message_deleted", payload);
+        io.to([`user:${userId}`, `user:${receiverId}`]).emit("message_deleted", payload);
       } catch (err) {
         console.error("[socket] delete_message error:", err.message);
       }
@@ -471,8 +617,7 @@ export const initSocket = (httpServer) => {
         if (!conv) return;
         const senderId = conv.participants.find((p) => p.toString() !== userId);
 
-        io.to(`user:${senderId}`).emit("message_seen", { conversationId });
-        io.to(`conv:${conversationId}`).emit("message_seen", { conversationId });
+        io.to(`user:${senderId}`).emit("message_seen", { conversationId, readerId: userId });
       } catch { /* ignore */ }
     });
 
@@ -486,13 +631,6 @@ export const initSocket = (httpServer) => {
     });
 
     // ── CALL SIGNALING ───────────────────────────────────────────────────────
-
-    const findActiveCallForUser = (uid) => {
-      for (const [callId, call] of activeCalls) {
-        if (call.callerId === uid || call.recipientId === uid) return callId;
-      }
-      return null;
-    };
 
     // ── call_initiate ────────────────────────────────────────────────────────
     socket.on("call_initiate", async ({ recipientId, type = "voice" }) => {
@@ -519,108 +657,46 @@ export const initSocket = (httpServer) => {
         }
 
         const callId = randomUUID();
-        const caller = await User.findById(userId)
-          .select("displayName username profilePicture").lean();
-
-        // Store call in activeCalls immediately
         activeCalls.set(callId, {
-          callerId:    userId,
+          callerId:          userId,
           recipientId,
           type,
-          startedAt:   new Date(),
-          timeout:     null,
-          answered:    false
+          startedAt:         new Date(),
+          timeout:           null,
+          answered:          false,
+          callerSocketId:    socket.id,
+          recipientSocketId: null,
+          graceTimer:        null
         });
 
         // Tell caller: "Calling…" (call is being placed, not yet ringing)
         socket.emit("call_calling", { callId });
+        startRingTimeout(callId);
 
-        const incomingPayload = {
-          callId,
-          callerId:     userId,
-          callerName:   caller?.displayName || "Unknown",
-          callerAvatar: caller?.profilePicture || "",
-          type
-        };
-
-        // Try to reach recipient with delivery confirmation per socket
         const recipientSockets = await io.in(`user:${recipientId}`).fetchSockets();
+        const { delivered, caller } = recipientSockets.length
+          ? await sendIncomingCall(callId, recipientSockets)
+          : { delivered: false, caller: await User.findById(userId).select("displayName profilePicture").lean() };
 
-        if (!recipientSockets.length) {
-          // Recipient is offline — send push notification then keep "Calling…" with timeout
-          try {
-            const recipientDoc = await User.findById(recipientId).select("pushSubscriptions");
-            if (recipientDoc?.pushSubscriptions?.length) {
-              sendPushToUser(recipientDoc, {
-                type:  "incoming_call",
-                title: `Incoming ${type} call`,
-                body:  `${caller?.displayName || "Someone"} is calling you`,
-                icon:  caller?.profilePicture || "/icons/icon-192.png",
-                callId,
-                url:   "/dashboard"
-              }).catch(() => {});
-            }
-          } catch { /* non-fatal */ }
-          const call = activeCalls.get(callId);
-          if (call) {
-            call.timeout = setTimeout(() => {
-              const c = activeCalls.get(callId);
-              if (!c || c.answered) return;
-              activeCalls.delete(callId);
-              io.to(`user:${c.callerId}`).emit("call_timeout", { callId });
-              Call.create({
-                callId, caller: c.callerId, recipient: c.recipientId,
-                type: c.type, status: "missed", startedAt: c.startedAt
-              }).catch(() => {});
-              createCallMessage(io, c.callerId, c.recipientId, {
-                callId, callType: c.type, status: "missed", duration: 0
-              });
-            }, 15_000);
-          }
+        if (!activeCalls.has(callId)) return; // cancelled while we were ringing
+        if (delivered) {
+          socket.emit("call_ringing", { callId });
           return;
         }
 
-        // Recipient has at least one socket — try to deliver with ack
-        let delivered = false;
-        for (const rSocket of recipientSockets) {
-          try {
-            await new Promise((resolve, reject) => {
-              rSocket.timeout(2000).emit("call_incoming", incomingPayload, (err) => {
-                if (err) reject(err); else resolve();
-              });
-            });
-            delivered = true;
-            break;
-          } catch { /* try next socket */ }
+        // Offline, or connected but asleep: wake the phone with a push. When the app opens,
+        // the connection handler re-sends call_incoming while the call is still ringing.
+        const recipientDoc = await User.findById(recipientId).select("pushSubscriptions");
+        if (recipientDoc?.pushSubscriptions?.length) {
+          sendPushToUser(recipientDoc, {
+            type:  "incoming_call",
+            title: `Incoming ${type} call`,
+            body:  `${caller?.displayName || "Someone"} is calling you`,
+            icon:  caller?.profilePicture || "/icons/icon-192.png",
+            callId,
+            url:   "/dashboard"
+          }).catch(() => {});
         }
-
-        if (!delivered) {
-          // Sockets exist but couldn't confirm delivery — fall back to broadcast
-          io.to(`user:${recipientId}`).emit("call_incoming", incomingPayload);
-        }
-
-        // Recipient's device received the notification → upgrade caller to "Ringing"
-        socket.emit("call_ringing", { callId });
-
-        // 30-second ring timeout
-        const call = activeCalls.get(callId);
-        if (call) {
-          call.timeout = setTimeout(() => {
-            const c = activeCalls.get(callId);
-            if (!c || c.answered) return;
-            activeCalls.delete(callId);
-            io.to(`user:${c.callerId}`).emit("call_timeout", { callId });
-            io.to(`user:${c.recipientId}`).emit("call_cancelled", { callId });
-            Call.create({
-              callId, caller: c.callerId, recipient: c.recipientId,
-              type: c.type, status: "missed", startedAt: c.startedAt
-            }).catch(() => {});
-            createCallMessage(io, c.callerId, c.recipientId, {
-              callId, callType: c.type, status: "missed", duration: 0
-            });
-          }, 30_000);
-        }
-
       } catch (err) {
         console.error("[socket] call_initiate error:", err.message);
         socket.emit("call_error", { message: "Failed to initiate call." });
@@ -632,7 +708,7 @@ export const initSocket = (httpServer) => {
       // callId may be null if cancel fires before call_calling is received by client
       const callId = rawCallId || findActiveCallForUser(userId);
       const call = callId && activeCalls.get(callId);
-      if (!call || call.callerId !== userId) return;
+      if (!call || call.callerId !== userId || call.answered) return;
       clearTimeout(call.timeout);
       activeCalls.delete(callId);
       io.to(`user:${call.recipientId}`).emit("call_cancelled", { callId });
@@ -650,18 +726,22 @@ export const initSocket = (httpServer) => {
       const call = callId && activeCalls.get(callId);
       if (!call || call.recipientId !== userId || call.answered) return;
       clearTimeout(call.timeout);
-      call.answered   = true;
-      call.answeredAt = new Date();
-      io.to(`user:${call.callerId}`).emit("call_accepted", { callId });
+      call.answered          = true;
+      call.answeredAt        = new Date();
+      call.recipientSocketId = socket.id;
+      // Stop the ringing on the recipient's other devices
+      socket.to(`user:${userId}`).emit("call_cancelled", { callId, reason: "answered_elsewhere" });
+      toCaller(call).emit("call_accepted", { callId });
     });
 
     // ── call_decline ─────────────────────────────────────────────────────────
     socket.on("call_decline", ({ callId }) => {
       const call = callId && activeCalls.get(callId);
-      if (!call || call.recipientId !== userId) return;
+      if (!call || call.recipientId !== userId || call.answered) return;
       clearTimeout(call.timeout);
       activeCalls.delete(callId);
-      io.to(`user:${call.callerId}`).emit("call_declined", { callId });
+      toCaller(call).emit("call_declined", { callId });
+      socket.to(`user:${userId}`).emit("call_cancelled", { callId });
       Call.create({
         callId, caller: call.callerId, recipient: call.recipientId,
         type: call.type, status: "declined", startedAt: call.startedAt
@@ -677,90 +757,58 @@ export const initSocket = (httpServer) => {
       const call = callId && activeCalls.get(callId);
       if (!call) return;
       if (call.callerId !== userId && call.recipientId !== userId) return;
-      clearTimeout(call.timeout);
-      activeCalls.delete(callId);
-
-      const endedAt  = new Date();
-      const duration = call.answeredAt
-        ? Math.round((endedAt - call.answeredAt) / 1000)
-        : 0;
-
-      io.to(`user:${call.callerId}`).emit("call_ended", { callId, duration });
-      io.to(`user:${call.recipientId}`).emit("call_ended", { callId, duration });
-
-      const callStatus = call.answered ? "completed" : "missed";
-      Call.create({
-        callId, caller: call.callerId, recipient: call.recipientId,
-        type:       call.type,
-        status:     callStatus,
-        startedAt:  call.startedAt,
-        answeredAt: call.answeredAt,
-        endedAt,
-        duration
-      }).catch(() => {});
-      createCallMessage(io, call.callerId, call.recipientId, {
-        callId, callType: call.type, status: callStatus, duration
-      });
+      finishCall(callId);
     });
 
+    // Signaling only flows between the two devices bound to the call
+    const isCallerSocket    = (call) => call.callerId === userId && call.callerSocketId === socket.id;
+    const isRecipientSocket = (call) => call.recipientId === userId && call.recipientSocketId === socket.id;
+
     // ── call_offer (SDP) ─────────────────────────────────────────────────────
+    // Also used mid-call for ICE restarts after a network change
     socket.on("call_offer", ({ callId, sdp }) => {
       const call = callId && activeCalls.get(callId);
-      if (!call || call.callerId !== userId) return;
-      io.to(`user:${call.recipientId}`).emit("call_offer", { callId, sdp });
+      if (!call || !call.answered || !isCallerSocket(call)) return;
+      toRecipient(call).emit("call_offer", { callId, sdp });
     });
 
     // ── call_answer (SDP) ────────────────────────────────────────────────────
     socket.on("call_answer", ({ callId, sdp }) => {
       const call = callId && activeCalls.get(callId);
-      if (!call || call.recipientId !== userId) return;
-      io.to(`user:${call.callerId}`).emit("call_answer", { callId, sdp });
+      if (!call || !isRecipientSocket(call)) return;
+      toCaller(call).emit("call_answer", { callId, sdp });
     });
 
     // ── call_ice_candidate ───────────────────────────────────────────────────
     socket.on("call_ice_candidate", ({ callId, candidate }) => {
       const call = callId && activeCalls.get(callId);
       if (!call) return;
-      const isCaller    = call.callerId    === userId;
-      const isRecipient = call.recipientId === userId;
-      if (!isCaller && !isRecipient) return;
-      const targetId = isCaller ? call.recipientId : call.callerId;
-      io.to(`user:${targetId}`).emit("call_ice_candidate", { callId, candidate });
+      if (isCallerSocket(call))         toRecipient(call).emit("call_ice_candidate", { callId, candidate });
+      else if (isRecipientSocket(call)) toCaller(call).emit("call_ice_candidate", { callId, candidate });
     });
 
     // ── disconnect ───────────────────────────────────────────────────────────
-    socket.on("disconnect", async () => {
+    const onDisconnect = async () => {
+      const wentOffline = removeOnlineUser(userId, socket.id);
+
       const callId = findActiveCallForUser(userId);
-      if (callId) {
-        const call = activeCalls.get(callId);
-        if (call) {
-          clearTimeout(call.timeout);
-          activeCalls.delete(callId);
-          const otherId  = call.callerId === userId ? call.recipientId : call.callerId;
-          const endedAt  = new Date();
-          const duration = call.answeredAt
-            ? Math.round((endedAt - call.answeredAt) / 1000)
-            : 0;
-          io.to(`user:${otherId}`).emit("call_ended", { callId, duration, reason: "disconnected" });
-          const callStatus = call.answered ? "completed" : "missed";
-          Call.create({
-            callId, caller: call.callerId, recipient: call.recipientId,
-            type: call.type, status: callStatus,
-            startedAt: call.startedAt, answeredAt: call.answeredAt,
-            endedAt, duration
-          }).catch(() => {});
-          createCallMessage(io, call.callerId, call.recipientId, {
-            callId, callType: call.type, status: callStatus, duration
-          });
+      const call = callId && activeCalls.get(callId);
+      if (call) {
+        const isCallerDevice = call.callerSocketId === socket.id;
+        const isAnsweringDevice = call.recipientSocketId === socket.id;
+        // A ringing recipient going away is handled by the ring timeout (and push);
+        // a dropped device in the call gets a short grace period to reconnect.
+        if (isCallerDevice || isAnsweringDevice) {
+          clearTimeout(call.graceTimer);
+          call.graceTimer = setTimeout(() => finishCall(callId, "disconnected"), CALL_GRACE_MS);
         }
       }
 
-      const wentOffline = removeOnlineUser(userId, socket.id);
       if (wentOffline) {
         try { await User.findByIdAndUpdate(userId, { isOnline: false, lastSeenAt: new Date() }); } catch { /* ignore */ }
-        socket.broadcast.emit("user_offline", userId);
+        if (!isUserOnline(userId)) emitToFriends(io, userId, "user_offline");
       }
-    });
+    };
   });
 
   return io;

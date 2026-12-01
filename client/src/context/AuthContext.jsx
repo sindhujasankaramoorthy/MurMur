@@ -1,6 +1,7 @@
 ﻿// client/src/context/AuthContext.jsx
 import React, { createContext, useContext, useState, useEffect } from "react";
 import api from "../api/client";
+import { detachPushSubscription } from "../hooks/usePushNotifications";
 
 export const AuthContext = createContext();
 
@@ -237,6 +238,7 @@ export const AuthProvider = ({ children }) => {
 
   // ── logout ────────────────────────────────────────────────────────────────────
   const logout = () => {
+    detachPushSubscription(localStorage.getItem("murmur-token"));
     clearAuth();
     setIsAuthenticated(false);
     setAuthUser(null);

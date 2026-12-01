@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { useSocket } from "./SocketContext";
 import { useAuth } from "./AuthContext";
 import api from "../api/client";
-import { usePushNotifications } from "../hooks/usePushNotifications";
+import { usePushNotifications, syncPushSubscription } from "../hooks/usePushNotifications";
 import { getNotifSettings } from "../pages/Settings";
 import { getActiveConvId } from "../utils/activeConv";
 
@@ -55,6 +55,8 @@ export const NotificationProvider = ({ children }) => {
     if (!isAuthenticated) { setNotifications([]); setUnreadCount(0); return; }
     fetchNotifications();
     fetchUnreadCount();
+    // Re-bind this device's push subscription to whoever is logged in now
+    syncPushSubscription().catch(() => {});
   }, [isAuthenticated, fetchNotifications, fetchUnreadCount]);
 
   // ── Handle service worker notificationclick → navigate to conversation ───────
@@ -78,23 +80,22 @@ export const NotificationProvider = ({ children }) => {
     const onNotification = (notif) => {
       setNotifications((prev) => [notif, ...prev].slice(0, 50));
       setUnreadCount((n) => n + 1);
+      // Messages get their sound + OS alert from onNewMessage; alerting here too would duplicate them
+      if (notif.type === "new_message") return;
+
       const ns = getNotifSettings();
-
-      const convId = notif.conversationId?.toString() || notif.relatedId?.toString();
-      const isViewingConv = document.visibilityState === "visible" && convId && getActiveConvId() === convId;
-
-      // Sound: play when page is visible and not in that exact chat
-      if (ns.soundAlerts && document.visibilityState === "visible" && !isViewingConv) beep();
-
-      // OS notification: when page is hidden or not in that chat
-      if (ns.desktopNotifications && (document.hidden || !isViewingConv)) {
-        const title = notif.senderName
-          ? `New message from ${notif.senderName}`
-          : (notif.type === "missed_call" ? "Missed call" : "New notification");
-        const body = ns.messagePreview
-          ? (notif.message || "You have a new notification")
-          : "You have a new notification";
-        showLocalNotification(title, body, notif.senderAvatar || "/icons/icon-192.png");
+      if (ns.soundAlerts && document.visibilityState === "visible") beep();
+      if (ns.desktopNotifications && document.hidden) {
+        const title = notif.type === "missed_call" ? "Missed call"
+          : notif.type === "friend_request" ? "Friend request"
+          : notif.type === "friend_accepted" ? "Friend request accepted"
+          : "MurMur";
+        const convId = notif.type === "missed_call" ? notif.relatedId?.toString() : null;
+        showLocalNotification(title, notif.message || "You have a new notification", {
+          icon: notif.sender?.profilePicture,
+          tag:  `murmur-${notif.type}`,
+          url:  convId ? `/dashboard/chat?conv=${convId}` : notif.type?.startsWith("friend") ? "/dashboard/requests" : "/dashboard"
+        });
       }
     };
     socket.on("notification", onNotification);
@@ -111,13 +112,17 @@ export const NotificationProvider = ({ children }) => {
       // Sound: play when visible and not in that exact conversation
       if (ns.soundAlerts && document.visibilityState === "visible" && !isViewingConv) beep();
 
-      // OS notification: when hidden
-      if (ns.desktopNotifications && document.hidden) {
+      // OS notification: when hidden. Same tag as the server push, so one chat = one notification.
+      if (ns.desktopNotifications && document.hidden && msg.messageType !== "call") {
         const senderName = msg.sender?.displayName || "Someone";
         const text = ns.messagePreview && msg.content
           ? (msg.content.length > 60 ? msg.content.slice(0, 60) + "…" : msg.content)
           : "Sent you a message";
-        showLocalNotification(`${senderName} messaged you`, text, msg.sender?.profilePicture);
+        showLocalNotification(senderName, text, {
+          icon: msg.sender?.profilePicture,
+          tag:  `murmur-msg-${convId}`,
+          url:  `/dashboard/chat?conv=${convId}`
+        });
       }
     };
     socket.on("new_message", onNewMessage);
