@@ -3,7 +3,6 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
 
 const ERROR_MESSAGES = {
   email_exists:
@@ -16,7 +15,6 @@ const ERROR_MESSAGES = {
 
 const GoogleCallback = () => {
   const navigate = useNavigate();
-  const { loginWithToken } = useAuth();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -35,18 +33,12 @@ const GoogleCallback = () => {
       return;
     }
 
-    loginWithToken(token).then((result) => {
-      if (!result.success) {
-        setError("Could not load your profile. Please try signing in again.");
-        return;
-      }
-      const user = result.user;
-      const dest = isNew
-        ? "/setup-profile"
-        : (!user.onboardingCompleted ? "/onboarding" : "/dashboard");
-      // Force a full reload so AuthContext re-initialises with the token in localStorage
-      window.location.replace(dest);
-    });
+    // Store the token then force a full reload so AuthContext boots with it in localStorage
+    localStorage.setItem("murmur-token", token);
+    localStorage.setItem("murmur-auth-session", "true");
+
+    const dest = isNew ? "/setup-profile" : "/dashboard";
+    window.location.replace(dest);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) {
