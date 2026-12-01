@@ -31,12 +31,9 @@ export const initPassport = () => {
           if (email) {
             const byEmail = await User.findOne({ email });
             if (byEmail) {
-              if (byEmail.authMethod === "email") {
-                // Refuse silent linking — user must log in with password
-                return done(null, false, { message: "email_exists" });
-              }
-              // Already a Google account somehow without googleId (edge case) — link it
+              // Link Google to the existing account regardless of authMethod
               byEmail.googleId = googleId;
+              if (!byEmail.profilePicture && avatar) byEmail.profilePicture = avatar;
               await byEmail.save({ validateBeforeSave: false });
               return done(null, { user: byEmail, isNew: false });
             }
