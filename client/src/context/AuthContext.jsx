@@ -235,6 +235,22 @@ export const AuthProvider = ({ children }) => {
     };
   };
 
+  // Used by GoogleCallback to hydrate auth state from a token returned in the URL
+  const loginWithToken = async (token) => {
+    persistAuth({ id: null }, token); // store token first so api.get can use it
+    try {
+      const data = await api.get("/auth/me");
+      const mapped = mapBackendUser(data.user);
+      persistAuth(mapped, token);
+      setAuthUser(mapped);
+      setIsAuthenticated(true);
+      return { success: true, user: mapped };
+    } catch {
+      clearAuth();
+      return { success: false };
+    }
+  };
+
   return (
     <AuthContext.Provider
       value={{
@@ -249,7 +265,8 @@ export const AuthProvider = ({ children }) => {
         updateProfile,
         completeOnboarding,
         logout,
-        forgotPassword
+        forgotPassword,
+        loginWithToken
       }}
     >
       {children}

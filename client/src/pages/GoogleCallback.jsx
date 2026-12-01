@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { AlertCircle } from "lucide-react";
-import api from "../api/client";
+import { useAuth } from "../context/AuthContext";
 
 const ERROR_MESSAGES = {
   email_exists:
@@ -16,6 +16,7 @@ const ERROR_MESSAGES = {
 
 const GoogleCallback = () => {
   const navigate = useNavigate();
+  const { loginWithToken } = useAuth();
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -34,42 +35,16 @@ const GoogleCallback = () => {
       return;
     }
 
-    // Store the JWT exactly the same way the email login does
-    localStorage.setItem("murmur-token", token);
-
-    // Fetch the full user profile to hydrate localStorage (same as /auth/me)
-    api.get("/auth/me")
-      .then(({ user }) => {
-        const mapped = {
-          id:                  user._id,
-          displayName:         user.displayName,
-          username:            user.username,
-          email:               user.email,
-          avatar:              user.profilePicture || "",
-          bio:                 user.bio || "",
-          birthdate:           user.birthdate || null,
-          onboardingCompleted: user.onboardingCompleted || false,
-          authMethod:          user.authMethod || "google",
-          status:              "online",
-          statusMessage:       "Active now",
-          joinedDate:          user.createdAt
-            ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", year: "numeric" })
-            : "Recently",
-          stats: { friends: 0, conversations: 0, mediaShared: 0 }
-        };
-        localStorage.setItem("murmur-auth-user",    JSON.stringify(mapped));
-        localStorage.setItem("murmur-auth-session", "true");
-        localStorage.setItem("murmur-profile",      JSON.stringify(mapped));
-
-        // New → profile setup → onboarding; returning with onboarding done → dashboard; else onboarding
-        if (isNew) navigate("/setup-profile", { replace: true });
-        else if (!mapped.onboardingCompleted) navigate("/onboarding", { replace: true });
-        else navigate("/dashboard", { replace: true });
-      })
-      .catch(() => {
-        localStorage.removeItem("murmur-token");
+    loginWithToken(token).then((result) => {
+      if (!result.success) {
         setError("Could not load your profile. Please try signing in again.");
-      });
+        return;
+      }
+      const user = result.user;
+      if (isNew) navigate("/setup-profile", { replace: true });
+      else if (!user.onboardingCompleted) navigate("/onboarding", { replace: true });
+      else navigate("/dashboard", { replace: true });
+    });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (error) {
