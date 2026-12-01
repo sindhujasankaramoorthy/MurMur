@@ -17,6 +17,7 @@ export const initPassport = () => {
         try {
           const googleId = profile.id;
           const email    = profile.emails?.[0]?.value?.toLowerCase() || null;
+          const emailVerified = profile.emails?.[0]?.verified ?? profile._json?.email_verified ?? false;
           const avatar   = profile.photos?.[0]?.value || "";
           const name     = profile.displayName ||
                            [profile.name?.givenName, profile.name?.familyName]
@@ -31,7 +32,8 @@ export const initPassport = () => {
           if (email) {
             const byEmail = await User.findOne({ email });
             if (byEmail) {
-              // Link Google to the existing account regardless of authMethod
+              // Only link when Google vouches for the address, otherwise anyone could claim it
+              if (!emailVerified) return done(null, false, { message: "email_exists" });
               byEmail.googleId = googleId;
               if (!byEmail.profilePicture && avatar) byEmail.profilePicture = avatar;
               await byEmail.save({ validateBeforeSave: false });

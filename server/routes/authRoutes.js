@@ -39,13 +39,13 @@ router.get("/google/callback", (req, res, next) => {
 
     if (err) {
       console.error("[Google OAuth] error:", err.message);
-      return res.redirect(`${clientUrl}/login?google_error=server_error`);
+      return res.redirect(`${clientUrl}/login#google_error=server_error`);
     }
 
     if (!result) {
       // result is false when strategy calls done(null, false, info)
       const reason = info?.message || "google_failed";
-      return res.redirect(`${clientUrl}/login?google_error=${encodeURIComponent(reason)}`);
+      return res.redirect(`${clientUrl}/login#google_error=${encodeURIComponent(reason)}`);
     }
 
     const { user, isNew } = result;
@@ -63,7 +63,8 @@ router.get("/google/callback", (req, res, next) => {
     const params = new URLSearchParams({ google_token: token });
     if (isNew) params.set("new", "1");
 
-    res.redirect(`${clientUrl}/login?${params.toString()}`);
+    // Fragment, not query: never sent to servers, logs or Referer headers
+    res.redirect(`${clientUrl}/login#${params.toString()}`);
   })(req, res, next);
 });
 

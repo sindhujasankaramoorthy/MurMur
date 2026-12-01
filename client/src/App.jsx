@@ -14,7 +14,6 @@ import Settings from "./pages/Settings";
 import CallHistory from "./pages/CallHistory";
 import ProfileSetup from "./pages/ProfileSetup";
 import Onboarding from "./pages/Onboarding";
-import GoogleCallback from "./pages/GoogleCallback";
 import { ThemeProvider } from "./context/ThemeContext";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { SocketProvider } from "./context/SocketContext";
@@ -41,9 +40,9 @@ const ProtectedRoute = ({ children }) => {
 
 // Route wrapper preventing authenticated users from visiting auth pages
 const PublicRoute = ({ children }) => {
-  const { isAuthenticated, isAuthLoading } = useAuth();
+  const { isAuthenticated, isAuthLoading, postLoginPath } = useAuth();
   if (isAuthLoading) return <AuthSpinner />;
-  if (isAuthenticated) return <Navigate to="/dashboard" replace />;
+  if (isAuthenticated) return <Navigate to={postLoginPath} replace />;
   return children;
 };
 
@@ -129,9 +128,6 @@ function AppRoutes() {
           </ProtectedRoute>
         }
       />
-
-      {/* Google OAuth redirect handler — public, handles its own auth */}
-      <Route path="/auth/google/callback" element={<GoogleCallback />} />
 
       {/* Default fallback route */}
       <Route path="/" element={<RootRedirect />} />

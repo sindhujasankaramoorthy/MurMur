@@ -38,8 +38,29 @@ const clearAuth = () => {
   localStorage.removeItem("murmur-profile");
 };
 
+// Google OAuth lands on /login#google_token=...[&new=1] or #google_error=...
+// Consumed once at load, before the provider reads the stored token.
+const consumeOAuthRedirect = () => {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  const token = hash.get("google_token");
+  const error = hash.get("google_error");
+  if (!token && !error) return null;
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (token) {
+    clearAuth();
+    localStorage.setItem("murmur-token", token);
+    localStorage.setItem("murmur-auth-session", "true");
+  }
+  return { error, isNew: hash.get("new") === "1" };
+};
+const oauthRedirect = consumeOAuthRedirect();
+
 export const AuthProvider = ({ children }) => {
   const [authUser, setAuthUser] = useState(null);
+  const [oauthError, setOauthError] = useState(oauthRedirect?.error || null);
+  const [postLoginPath, setPostLoginPath] = useState(
+    oauthRedirect?.isNew ? "/setup-profile" : "/dashboard"
+  );
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   // isAuthLoading stays true while we verify an existing token on startup.
@@ -65,9 +86,8 @@ export const AuthProvider = ({ children }) => {
         // Refresh stored user in case profile changed
         localStorage.setItem("murmur-auth-user", JSON.stringify(mapped));
         localStorage.setItem("murmur-profile", JSON.stringify(mapped));
-      } catch (err) {
+      } catch {
         // Token expired, revoked, or server unreachable — clear local session
-        console.error("[Auth] /auth/me failed:", err?.status, err?.message, err);
         clearAuth();
         setIsAuthenticated(false);
         setAuthUser(null);
@@ -220,6 +240,8 @@ export const AuthProvider = ({ children }) => {
     clearAuth();
     setIsAuthenticated(false);
     setAuthUser(null);
+    setPostLoginPath("/dashboard");
+    setOauthError(null);
     // ChatProvider unmounts with the Dashboard on redirect — no extra cleanup needed
   };
 
@@ -234,22 +256,6 @@ export const AuthProvider = ({ children }) => {
       success: true,
       message: `If an account with ${email} exists, a reset link has been sent.`
     };
-  };
-
-  // Used by GoogleCallback to hydrate auth state from a token returned in the URL
-  const loginWithToken = async (token) => {
-    persistAuth({ id: null }, token); // store token first so api.get can use it
-    try {
-      const data = await api.get("/auth/me");
-      const mapped = mapBackendUser(data.user);
-      persistAuth(mapped, token);
-      setAuthUser(mapped);
-      setIsAuthenticated(true);
-      return { success: true, user: mapped };
-    } catch {
-      clearAuth();
-      return { success: false };
-    }
   };
 
   return (
@@ -267,7 +273,8 @@ export const AuthProvider = ({ children }) => {
         completeOnboarding,
         logout,
         forgotPassword,
-        loginWithToken
+        oauthError,
+        postLoginPath
       }}
     >
       {children}
