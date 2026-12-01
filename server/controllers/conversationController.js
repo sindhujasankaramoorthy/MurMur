@@ -5,7 +5,7 @@ import User from "../models/User.js";
 import FriendRequest from "../models/FriendRequest.js";
 import mongoose from "mongoose";
 
-const PARTICIPANT_FIELDS = "displayName username profilePicture bio isOnline";
+const PARTICIPANT_FIELDS = "displayName username profilePicture bio isOnline lastSeenAt privacy";
 
 // GET /api/conversations
 export const getConversations = async (req, res, next) => {

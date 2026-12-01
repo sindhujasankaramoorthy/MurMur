@@ -10,6 +10,20 @@ import ChatSearch from "./ChatSearch";
 import { useChat } from "../context/ChatContext";
 import { useCall } from "../context/CallContext";
 
+const formatLastSeen = (lastSeenAt) => {
+  if (!lastSeenAt) return "Recently";
+  const diff = Date.now() - new Date(lastSeenAt).getTime();
+  const mins  = Math.floor(diff / 60000);
+  const hours = Math.floor(diff / 3600000);
+  const days  = Math.floor(diff / 86400000);
+  if (mins < 1)   return "Just now";
+  if (mins < 60)  return `${mins}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7)   return `${days}d ago`;
+  return new Date(lastSeenAt).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+
 const formatBytes = (b) => {
   if (!b) return "";
   if (b < 1024) return `${b} B`;
@@ -102,7 +116,7 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
                 ) : (
                   <>
                     <span className={`inline-block w-1.5 h-1.5 rounded-full flex-shrink-0 ${participant.isOnline ? "bg-emerald-400" : "bg-slate-400"}`} />
-                    {participant.statusText || (participant.isOnline ? "Online" : "Offline")}
+                    {participant.statusText || (participant.isOnline ? "Online" : `Last seen ${formatLastSeen(participant.lastSeenAt)}`)}
                   </>
                 )}
               </p>
@@ -267,7 +281,7 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
                 <p className="text-xs text-light-muted dark:text-dark-muted">Status</p>
                 <p className={`text-xs font-bold mt-0.5 flex items-center justify-center gap-1 ${participant.isOnline ? "text-emerald-500" : "text-light-muted dark:text-dark-muted"}`}>
                   <span className={`w-1.5 h-1.5 rounded-full ${participant.isOnline ? "bg-emerald-400" : "bg-slate-400"}`} />
-                  {participant.isOnline ? "Online" : "Offline"}
+                  {participant.isOnline ? "Online" : `Last seen ${formatLastSeen(participant.lastSeenAt)}`}
                 </p>
               </div>
               <div className="w-px h-8 bg-light-border dark:bg-dark-border" />
@@ -316,7 +330,7 @@ const ChatHeader = ({ participant, onBack, onToggleThemeCustomizer }) => {
                   <div className="flex justify-between py-2.5">
                     <span className="text-light-muted dark:text-dark-muted text-xs">Last seen</span>
                     <span className="text-xs font-semibold text-light-main dark:text-dark-main">
-                      {participant.isOnline ? "Now" : participant.lastSeen || "Recently"}
+                      {participant.isOnline ? "Now" : formatLastSeen(participant.lastSeenAt)}
                     </span>
                   </div>
                 </div>

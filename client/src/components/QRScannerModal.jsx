@@ -68,7 +68,7 @@ const QRScannerModal = ({ onClose }) => {
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
-        await videoRef.current.play();
+        videoRef.current.play().catch(() => {});
       }
       setPhase(STATES.SCANNING);
     } catch (err) {
@@ -272,6 +272,7 @@ const QRScannerModal = ({ onClose }) => {
             <div className="relative rounded-2xl overflow-hidden bg-black aspect-square">
               <video
                 ref={videoRef}
+                autoPlay
                 playsInline
                 muted
                 className="w-full h-full object-cover"

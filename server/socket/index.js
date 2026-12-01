@@ -757,7 +757,7 @@ export const initSocket = (httpServer) => {
 
       const wentOffline = removeOnlineUser(userId, socket.id);
       if (wentOffline) {
-        try { await User.findByIdAndUpdate(userId, { isOnline: false }); } catch { /* ignore */ }
+        try { await User.findByIdAndUpdate(userId, { isOnline: false, lastSeenAt: new Date() }); } catch { /* ignore */ }
         socket.broadcast.emit("user_offline", userId);
       }
     });
