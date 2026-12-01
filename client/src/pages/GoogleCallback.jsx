@@ -41,9 +41,11 @@ const GoogleCallback = () => {
         return;
       }
       const user = result.user;
-      if (isNew) navigate("/setup-profile", { replace: true });
-      else if (!user.onboardingCompleted) navigate("/onboarding", { replace: true });
-      else navigate("/dashboard", { replace: true });
+      const dest = isNew
+        ? "/setup-profile"
+        : (!user.onboardingCompleted ? "/onboarding" : "/dashboard");
+      // Force a full reload so AuthContext re-initialises with the token in localStorage
+      window.location.replace(dest);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
