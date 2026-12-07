@@ -212,10 +212,23 @@ E2E_TLS_DIR=/tmp npm run test:e2e
 
 ---
 
+## Android app
+
+`android/` builds an installable APK (a Trusted Web Activity around the live site), so every web feature works in it unchanged:
+
+```bash
+./android/build-apk.sh   # → android/release/MurMur-v<version>.apk
+```
+
+Deploy the generated `public/.well-known/assetlinks.json` with the frontend so the app opens without an address bar. Details in [android/README.md](android/README.md).
+
+---
+
 ## Project structure
 
 ```
 MurMur/
+├── android/            # Android app (Trusted Web Activity) + build script
 ├── client/src/
 │   ├── api/            # fetch wrapper (adds the JWT)
 │   ├── components/     # chat UI, call screens, QR modals, ...
