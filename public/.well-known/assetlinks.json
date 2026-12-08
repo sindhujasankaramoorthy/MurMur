@@ -4,7 +4,10 @@
     "target": {
       "namespace": "android_app",
       "package_name": "com.murmur.app",
-      "sha256_cert_fingerprints": ["B8:55:96:03:9F:CB:06:8E:EE:89:B3:B7:1E:A9:D1:C6:BE:27:BB:F9:B0:7A:99:F0:7D:3C:94:18:BD:EB:DF:E4"]
+      "sha256_cert_fingerprints": [
+        "44:7C:77:E4:2A:E1:F4:FB:AE:E0:27:8E:C2:98:E9:8B:3C:3C:01:2A:45:1C:95:75:CF:A5:F8:D6:CF:F2:EE:A1",
+        "B8:55:96:03:9F:CB:06:8E:EE:89:B3:B7:1E:A9:D1:C6:BE:27:BB:F9:B0:7A:99:F0:7D:3C:94:18:BD:EB:DF:E4"
+      ]
     }
   }
 ]

@@ -35,6 +35,7 @@ BUILD_TOOLS="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)"
 PROPS="$HERE/keystore.properties"
 if [[ ! -f "$PROPS" ]]; then
   KEY_DIR="${MURMUR_KEY_DIR:-$(dirname "$REPO")/MurMur-signing}"
+  command -v cygpath >/dev/null && KEY_DIR="$(cygpath -m "$KEY_DIR")"  # Windows: Java needs C:/ paths
   KEYSTORE="$KEY_DIR/murmur-release.jks"
   [[ -e "$KEYSTORE" ]] && { echo "$KEYSTORE exists but $PROPS is missing. Restore keystore.properties rather than making a new key." >&2; exit 1; }
   mkdir -p "$KEY_DIR"
@@ -57,7 +58,8 @@ OUT="release/MurMur-v$VERSION.apk"
 cp app/build/outputs/apk/release/app-release.apk "$OUT"
 
 # ── Verify the signature and publish the fingerprint ─────────────────────────
-"$BUILD_TOOLS/apksigner" verify --print-certs "$OUT" | tee release/signature.txt
+APKSIGNER="$BUILD_TOOLS/apksigner"; [[ -f "$APKSIGNER.bat" ]] && APKSIGNER="$APKSIGNER.bat"  # Windows
+"$APKSIGNER" verify --print-certs "$OUT" | tee release/signature.txt
 SHA256="$(sed -n 's/.*certificate SHA-256 digest: //p' release/signature.txt | head -1 \
   | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
 [[ -n "$SHA256" ]] || { echo "Could not read the signing fingerprint." >&2; exit 1; }
