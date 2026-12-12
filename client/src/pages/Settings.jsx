@@ -4,13 +4,14 @@ import {
   Palette, Moon, Sun, Bell, Lock, Shield,
   Check, LogOut, Sparkles, RotateCcw,
   AlertCircle, CheckCircle2, Loader2, Trash2, Volume2, VolumeX,
-  Eye, EyeOff, Chrome
+  Eye, EyeOff, Chrome, Smartphone
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { ChatCustomizerView } from "../components/ChatCustomizerModal";
 import { usePushNotifications } from "../hooks/usePushNotifications";
+import { haptic, isHapticsEnabled, setHapticsEnabled } from "../utils/haptics";
 import api from "../api/client";
 
 // ── Notification settings helpers (localStorage) ────────────────────────────
@@ -397,7 +398,17 @@ const AccountTab = ({ logout, navigate, authUser }) => {
 // ── Notifications Tab ───────────────────────────────────────────────────────
 const NotificationsTab = () => {
   const [settings, setSettings] = useState(getNotifSettings);
+  const [hapticsOn, setHapticsOn] = useState(isHapticsEnabled);
   const { permission, subscribe } = usePushNotifications();
+
+  const toggleHaptics = useCallback(() => {
+    setHapticsOn((prev) => {
+      const next = !prev;
+      setHapticsEnabled(next);
+      if (next) haptic.success();
+      return next;
+    });
+  }, []);
 
   const toggle = useCallback(async (key) => {
     if (key === "desktopNotifications") {
@@ -453,11 +464,20 @@ const NotificationsTab = () => {
       icon: <Bell className="w-4 h-4" />,
       disabled: permission === "denied",
     },
-    {
+      {
       id: "readReceipts",
       title: "Read Receipts",
       desc: "Let friends see when you've read their messages (blue ticks)",
       icon: <CheckCircle2 className="w-4 h-4" />,
+    },
+    {
+      id: "hapticFeedback",
+      title: "Haptic Feedback",
+      desc: "Subtle vibrations on gestures, reactions, tab switches, and sent messages",
+      icon: <Smartphone className="w-4 h-4" />,
+      isCustom: true,
+      value: hapticsOn,
+      onToggle: toggleHaptics,
     },
   ];
 
@@ -471,10 +491,12 @@ const NotificationsTab = () => {
       </div>
 
       <div className="divide-y divide-light-border/60 dark:divide-dark-border/60">
-        {items.map((item) => (
+        {items.map((item) => {
+          const isOn = item.isCustom ? item.value : settings[item.id];
+          return (
           <div key={item.id} className="py-4 flex items-center justify-between gap-4">
             <div className="flex items-start gap-3">
-              <span className={`mt-0.5 flex-shrink-0 ${settings[item.id] ? "text-primary" : "text-light-muted dark:text-dark-muted"}`}>
+              <span className={`mt-0.5 flex-shrink-0 ${isOn ? "text-primary" : "text-light-muted dark:text-dark-muted"}`}>
                 {item.icon}
               </span>
               <div>
@@ -485,19 +507,20 @@ const NotificationsTab = () => {
             <button
               type="button"
               disabled={item.disabled}
-              onClick={() => !item.disabled && toggle(item.id)}
+              onClick={() => !item.disabled && (item.isCustom ? item.onToggle() : toggle(item.id))}
               className={`w-12 h-6 rounded-full transition-colors relative flex items-center px-0.5 flex-shrink-0 ${
                 item.disabled
                   ? "opacity-40 cursor-not-allowed bg-slate-300 dark:bg-slate-700"
-                  : settings[item.id]
+                  : isOn
                     ? "bg-primary"
                     : "bg-slate-300 dark:bg-slate-700"
               }`}
             >
-              <span className={`w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${settings[item.id] ? "translate-x-6" : "translate-x-0"}`} />
+              <span className={`w-5 h-5 rounded-full bg-white shadow-soft transition-transform ${isOn ? "translate-x-6" : "translate-x-0"}`} />
             </button>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {permission === "granted" && settings.desktopNotifications && (
@@ -536,15 +559,15 @@ const Settings = () => {
         </p>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 border-b border-light-border dark:border-dark-border text-xs font-semibold">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 border-b border-light-border dark:border-dark-border text-xs font-semibold">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition-all ${
+              onClick={() => { haptic.light(); setActiveTab(tab.id); }}
+              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition-all tap-scale ${
                 isActive
                   ? "bg-primary text-white shadow-soft font-bold"
                   : "text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-surface dark:hover:bg-dark-surface"

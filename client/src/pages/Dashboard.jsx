@@ -7,6 +7,8 @@ import ConversationList from "../components/ConversationList";
 import Chat from "./Chat";
 import { ChatProvider, useChat } from "../context/ChatContext";
 import { useAuth } from "../context/AuthContext";
+import { useSwipeBack } from "../hooks/useSwipeBack";
+import { useTabSwipe } from "../hooks/useTabSwipe";
 
 const DashboardContent = () => {
   const location = useLocation();
@@ -58,8 +60,22 @@ const DashboardContent = () => {
     }
   };
 
+  const swipeBack = useSwipeBack({
+    enabled: mobileShowChat,
+    onBack: handleBackToInbox,
+  });
+
+  const tabSwipe = useTabSwipe({
+    enabled: !mobileShowChat,
+    pathname: location.pathname,
+    onNavigate: navigate,
+  });
+
   return (
-    <div className="flex h-[100dvh] w-screen overflow-hidden bg-light-bg dark:bg-dark-bg">
+    <div
+      className="flex h-[100dvh] w-screen overflow-hidden bg-light-bg dark:bg-dark-bg"
+      {...tabSwipe.handlers}
+    >
       {/* Desktop sidebar — hidden on mobile */}
       <div className="hidden md:flex">
         <Sidebar />
@@ -80,9 +96,12 @@ const DashboardContent = () => {
 
           {/* Active chat — full screen on mobile, flex-1 on desktop */}
           <div
+            key={mobileShowChat ? routeConvId : "desktop-chat"}
+            {...(mobileShowChat ? swipeBack.handlers : {})}
+            style={mobileShowChat ? swipeBack.containerStyle : undefined}
             className={`
               h-full min-w-0 overflow-hidden flex-1
-              ${mobileShowChat ? "flex flex-col" : "hidden md:flex md:flex-col"}
+              ${mobileShowChat ? "flex flex-col animate-android-slide-in" : "hidden md:flex md:flex-col"}
             `}
           >
             <div className="flex flex-col h-full min-h-0">
@@ -96,7 +115,9 @@ const DashboardContent = () => {
           className="flex-1 h-full overflow-y-auto md:pb-0"
           style={{ paddingBottom: "calc(60px + env(safe-area-inset-bottom, 0px))" }}
         >
-          <Outlet />
+          <div key={location.pathname} className="animate-android-page min-h-full">
+            <Outlet />
+          </div>
         </main>
       )}
 

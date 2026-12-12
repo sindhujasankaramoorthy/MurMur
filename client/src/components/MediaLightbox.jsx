@@ -2,8 +2,11 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Download, ExternalLink } from "lucide-react";
+import { useSwipeDownDismiss } from "../hooks/useSwipeDownDismiss";
 
 const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
+  const swipeDown = useSwipeDownDismiss({ enabled: Boolean(src), onClose });
+
   // Close on Escape
   useEffect(() => {
     const handler = (e) => { if (e.key === "Escape") onClose(); };
@@ -25,7 +28,9 @@ const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
   return createPortal(
     <div
       className="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-150"
+      style={{ opacity: swipeDown.opacity }}
       onClick={onClose}
+      {...swipeDown.handlers}
     >
       {/* Toolbar */}
       <div
@@ -61,6 +66,7 @@ const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
       {/* Media */}
       <div
         className="max-w-5xl max-h-[90vh] w-full h-full flex items-center justify-center"
+        style={swipeDown.sheetStyle}
         onClick={(e) => e.stopPropagation()}
       >
         {type === "image" ? (

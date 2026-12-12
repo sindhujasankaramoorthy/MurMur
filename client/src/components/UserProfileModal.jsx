@@ -9,6 +9,7 @@ import Avatar from "./Avatar";
 import { useChat } from "../context/ChatContext";
 import { useNavigate } from "react-router-dom";
 import { consumeOverlayForNavigate } from "../hooks/useBackClose";
+import { useSwipeDownDismiss } from "../hooks/useSwipeDownDismiss";
 
 const UserProfileModal = ({ user, isOpen, onClose, onFriendAction }) => {
   const {
@@ -23,6 +24,8 @@ const UserProfileModal = ({ user, isOpen, onClose, onFriendAction }) => {
     setLocalStatus(null);
     setActionPending(false);
   }, [user?.id, isOpen]);
+
+  const swipeDown = useSwipeDownDismiss({ enabled: Boolean(isOpen && user), onClose });
 
   if (!isOpen || !user) return null;
 
@@ -107,8 +110,17 @@ const UserProfileModal = ({ user, isOpen, onClose, onFriendAction }) => {
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150" onClick={onClose}>
-      <div className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-md w-full border border-light-border dark:border-dark-border shadow-soft-lg overflow-hidden relative" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto animate-in fade-in duration-150"
+      style={{ opacity: swipeDown.opacity }}
+      onClick={onClose}
+      {...swipeDown.handlers}
+    >
+      <div
+        className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-md w-full border border-light-border dark:border-dark-border shadow-soft-lg overflow-hidden relative animate-android-sheet"
+        style={swipeDown.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Banner Cover */}
         <div className="h-28 bg-gradient-to-r from-primary via-primary-hover to-secondary relative p-4 flex justify-between items-start">
           <span className="px-3 py-1 rounded-full bg-black/20 backdrop-blur-sm text-white text-[11px] font-semibold flex items-center gap-1">

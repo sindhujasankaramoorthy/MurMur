@@ -3,6 +3,8 @@ import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { MessageSquare, Users, Compass, UserPlus, User } from "lucide-react";
 import { useChat } from "../context/ChatContext";
+import { haptic } from "../utils/haptics";
+import { triggerRipple } from "../utils/ripple";
 
 const BottomNav = () => {
   const { friendRequests, conversations } = useChat();
@@ -32,8 +34,15 @@ const BottomNav = () => {
     },
   ];
 
-  const handleTabPress = (to, isActive) => {
-    if (isActive && location.pathname === to) return;
+  const handleTabPress = (e, to, isActive) => {
+    triggerRipple(e);
+    haptic.light();
+    if (isActive && location.pathname === to) {
+      // Tap active tab to scroll to top (native Android/social app behavior)
+      const scrollable = document.querySelector("main") || document.querySelector(".overflow-y-auto");
+      scrollable?.scrollTo?.({ top: 0, behavior: "smooth" });
+      return;
+    }
     // Keep /dashboard as root history entry so Back from sub-tabs returns to Chats
     const shouldReplace = to !== "/dashboard" && location.pathname !== "/dashboard";
     navigate(to, { replace: shouldReplace });
@@ -42,7 +51,7 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Primary navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-light-surface/95 dark:bg-dark-sidebar/95 backdrop-blur-md border-t border-light-border dark:border-dark-border flex items-stretch"
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-light-surface dark:bg-dark-sidebar border-t border-light-border dark:border-dark-border flex items-stretch shadow-[0_-4px_20px_rgba(0,0,0,0.08)]"
       style={{ height: "calc(60px + env(safe-area-inset-bottom, 0px))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       {tabs.map((tab) => {
@@ -53,8 +62,8 @@ const BottomNav = () => {
             key={tab.to}
             type="button"
             aria-label={tab.label}
-            onClick={() => handleTabPress(tab.to, isActive)}
-            className={`flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-all active:scale-90 ${
+            onClick={(e) => handleTabPress(e, tab.to, isActive)}
+            className={`ripple-surface flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-all active:scale-90 ${
               isActive
                 ? "text-primary dark:text-secondary"
                 : "text-light-muted dark:text-dark-muted"

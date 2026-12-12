@@ -2,11 +2,12 @@
 import React, { useState } from "react";
 import { Search, MessageSquare, UserX, Users, Loader2 } from "lucide-react";
 import Avatar from "../components/Avatar";
+import PullToRefresh from "../components/PullToRefresh";
 import { useChat } from "../context/ChatContext";
 import { useNavigate } from "react-router-dom";
 
 const Friends = () => {
-  const { friends, friendsLoading, startChatWithUser, removeFriend } = useChat();
+  const { friends, friendsLoading, loadFriends, startChatWithUser, removeFriend } = useChat();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("all"); // 'all' | 'online'
   const navigate = useNavigate();
@@ -29,7 +30,7 @@ const Friends = () => {
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-5xl mx-auto space-y-6">
+    <PullToRefresh onRefresh={loadFriends} className="p-4 md:p-8 max-w-5xl mx-auto space-y-6">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
@@ -74,8 +75,8 @@ const Friends = () => {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search friends by name or @username..."
-          className="w-full pl-11 pr-4 py-3 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main placeholder:text-light-muted focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-soft-sm transition-all"
+          placeholder="Search friends or @username…"
+          className="w-full pl-11 pr-4 py-3 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border text-base md:text-sm text-light-main dark:text-dark-main placeholder:text-light-muted focus:outline-none focus:ring-2 focus:ring-primary/40 shadow-soft-sm transition-all"
         />
       </div>
 
@@ -148,7 +149,7 @@ const Friends = () => {
           ))}
         </div>
       )}
-    </div>
+    </PullToRefresh>
   );
 };
 

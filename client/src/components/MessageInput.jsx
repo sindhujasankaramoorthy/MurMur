@@ -9,6 +9,8 @@ import { useChat } from "../context/ChatContext";
 import { useTheme } from "../context/ThemeContext";
 import LocationShareModal from "./LocationShareModal";
 import { useBackClose } from "../hooks/useBackClose";
+import { haptic } from "../utils/haptics";
+import { triggerRipple } from "../utils/ripple";
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
@@ -172,6 +174,7 @@ const MessageInput = ({ conversationId }) => {
 
     // Send pure-text message
     if (hasText && !hasFile) {
+      haptic.success();
       clearTimeout(typingTimerRef.current);
       stopTyping(conversationId);
       sendMessage(conversationId, { type: "text", text: text.trim(), replyTo: replyingTo });
@@ -795,11 +798,19 @@ const MessageInput = ({ conversationId }) => {
           {/* Send Button */}
           <button
             type="button"
-            onClick={pendingVoice ? sendVoiceMessage : handleSubmit}
+            onClick={(e) => {
+              triggerRipple(e);
+              if (pendingVoice) {
+                haptic.success();
+                sendVoiceMessage();
+              } else {
+                handleSubmit();
+              }
+            }}
             disabled={!canSend}
-            className={`p-2 md:p-2.5 rounded-xl transition-all shadow-soft flex items-center justify-center flex-shrink-0 ${
+            className={`ripple-surface p-2 md:p-2.5 rounded-xl transition-all shadow-soft flex items-center justify-center flex-shrink-0 ${
               canSend
-                ? "bg-primary text-white hover:bg-primary-hover transform active:scale-95"
+                ? "bg-primary text-white hover:bg-primary-hover transform active:scale-90"
                 : "bg-light-border dark:bg-dark-border text-light-muted dark:text-dark-muted cursor-not-allowed"
             }`}
             title="Send Message"

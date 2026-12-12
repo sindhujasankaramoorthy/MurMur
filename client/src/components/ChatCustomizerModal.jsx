@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, RotateCcw, Sparkles, Image as ImageIcon, X } from "lucide-react";
 import { useChat, PRESET_BUBBLE_COLORS, PRESET_WALLPAPERS } from "../context/ChatContext";
+import { useSwipeDownDismiss } from "../hooks/useSwipeDownDismiss";
 
 export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
   const { chatCustomization, updateChatCustomization, resetChatCustomization } = useChat();
@@ -217,11 +218,21 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
 };
 
 export const ChatCustomizerModal = ({ isOpen, onClose }) => {
+  const swipeDown = useSwipeDownDismiss({ enabled: isOpen, onClose });
   if (!isOpen) return null;
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4" onClick={onClose}>
-      <div className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 border border-light-border dark:border-dark-border shadow-soft-lg animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4"
+      style={{ opacity: swipeDown.opacity }}
+      onClick={onClose}
+      {...swipeDown.handlers}
+    >
+      <div
+        className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 border border-light-border dark:border-dark-border shadow-soft-lg animate-android-sheet max-h-[90vh] overflow-y-auto"
+        style={swipeDown.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
         <ChatCustomizerView isModal={true} onClose={onClose} />
       </div>
     </div>,

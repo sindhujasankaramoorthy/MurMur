@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import Avatar from "./Avatar";
 import { PRESET_AVATARS, presetToDataUrl } from "../data/avatars";
+import { useSwipeDownDismiss } from "../hooks/useSwipeDownDismiss";
 
 const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   const [displayName, setDisplayName] = useState(currentUser?.displayName || "");
@@ -28,6 +29,7 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   const [customAvatarUrl, setCustomAvatarUrl] = useState("");
   const [showUrlInput, setShowUrlInput] = useState(false);
   const [error, setError] = useState("");
+  const swipeDown = useSwipeDownDismiss({ enabled: isOpen, onClose });
 
   useEffect(() => {
     if (!isOpen || !currentUser) return;
@@ -98,8 +100,17 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-light-border dark:border-dark-border shadow-soft-lg space-y-6 animate-in fade-in zoom-in-95 duration-150 my-8" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto"
+      style={{ opacity: swipeDown.opacity }}
+      onClick={onClose}
+      {...swipeDown.handlers}
+    >
+      <div
+        className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-light-border dark:border-dark-border shadow-soft-lg space-y-6 animate-android-sheet my-8"
+        style={swipeDown.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-light-border/80 dark:border-dark-border/80">
           <div className="flex items-center gap-2.5">

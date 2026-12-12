@@ -12,6 +12,7 @@ import MediaLightbox from "./MediaLightbox";
 import LocationMessageBubble from "./LocationMessageBubble";
 import { useChat } from "../context/ChatContext";
 import { useBackClose } from "../hooks/useBackClose";
+import { haptic } from "../utils/haptics";
 
 const REACTIONS = ["❤️","😂","😍","😮","😢","👍","🙏","🔥","🎉","👎"];
 const QUICK_REACTIONS = ["👍","❤️","😂","😮","😢","🙏"];
@@ -235,6 +236,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   const longPressTimer  = useRef(null);
   const swipeStartRef   = useRef(null);
   const swipeOffsetRef  = useRef(0);
+  const swipeSnappedRef = useRef(false);
   const lastTapRef      = useRef(0);
   const pickerRef       = useRef(null);
   const pickerParentRef = useRef(null);
@@ -270,6 +272,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   // Double-tap / double-click ❤️ reaction toggle (Insta touch feel)
   const triggerDoubleTapHeart = useCallback(() => {
     if (isEditing || message.deletedForEveryone || message.status === "sending") return;
+    haptic.success();
     reactToMessage(activeConversationId, message.id, "❤️");
     setHeartBurst(true);
     setTimeout(() => setHeartBurst(false), 650);
@@ -285,10 +288,12 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
     setIsHovered(false);
     swipeStartRef.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, moved: false };
     swipeOffsetRef.current = 0;
+    swipeSnappedRef.current = false;
     longPressTimer.current = setTimeout(() => {
       swipeStartRef.current = null;
       swipeOffsetRef.current = 0;
       setSwipeOffset(0);
+      haptic.medium();
       updatePickerPlacement();
       setShowReactionPicker(true);
       setShowAllReactions(false);
@@ -314,6 +319,12 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
       const next = Math.min(68, dx * 0.78);
       swipeOffsetRef.current = next;
       setSwipeOffset(next);
+      if (next >= 42 && !swipeSnappedRef.current) {
+        swipeSnappedRef.current = true;
+        haptic.medium();
+      } else if (next < 42 && swipeSnappedRef.current) {
+        swipeSnappedRef.current = false;
+      }
     }
   }, []);
 
@@ -349,6 +360,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   }, [setReplyingTo, message, isMe, currentUser, participant, triggerDoubleTapHeart]);
 
   const handleReact = useCallback((emoji) => {
+    haptic.light();
     reactToMessage(activeConversationId, message.id, emoji);
     setShowReactionPicker(false);
     setShowAllReactions(false);
@@ -414,6 +426,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   const myReaction = (message.reactions || []).find(r => r.userId === currentUser?.id)?.emoji;
 
   const handleDelete = (deleteForEveryone = false) => {
+    haptic.heavy();
     deleteMessage(activeConversationId, message.id, deleteForEveryone);
     setShowDeleteConfirm(false);
   };
@@ -467,7 +480,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
   }
 
   return (
-    <div className={`flex items-end gap-2 my-2.5 relative group ${isMe ? "justify-end" : "justify-start"}`} data-message-id={message.id}>
+    <div className={`flex items-end gap-2 my-2.5 relative group animate-bubble-pop ${isMe ? "justify-end" : "justify-start"}`} data-message-id={message.id}>
       {/* Live swipe-to-reply feedback indicator */}
       {swipeOffset > 8 && (
         <div
@@ -897,7 +910,7 @@ const MessageItem = ({ message, isMe, participant, customBubbleColor }) => {
             onClick={() => setShowDeleteConfirm(false)}
           >
             <div
-              className="w-full max-w-xs rounded-2xl bg-light-surface dark:bg-[#1e2535] shadow-2xl overflow-hidden animate-in fade-in slide-in-from-bottom-3 duration-200"
+              className="w-full max-w-xs rounded-2xl bg-light-surface dark:bg-[#1e2535] shadow-2xl overflow-hidden animate-android-sheet"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Message preview */}

@@ -5,6 +5,7 @@ import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import { X, MapPin, Search, Navigation, Clock, Loader2, AlertCircle } from "lucide-react";
 import { useChat } from "../context/ChatContext";
+import { useSwipeDownDismiss } from "../hooks/useSwipeDownDismiss";
 
 // Lazy icon — avoid module-scope Leaflet call before full init
 let _modalPinIcon = null;
@@ -135,12 +136,25 @@ const LocationShareModal = ({ conversationId, onClose }) => {
     onClose();
   };
 
+  const swipeDown = useSwipeDownDismiss({ enabled: true, onClose });
+
   return createPortal(
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full sm:max-w-md bg-light-surface dark:bg-dark-sidebar rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]" onClick={(e) => e.stopPropagation()}>
+    <div
+      className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm"
+      style={{ opacity: swipeDown.opacity }}
+      onClick={onClose}
+    >
+      <div
+        className="w-full sm:max-w-md bg-light-surface dark:bg-dark-sidebar rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-android-sheet"
+        style={swipeDown.sheetStyle}
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-light-border dark:border-dark-border flex-shrink-0">
+        <div
+          {...swipeDown.handlers}
+          className="flex items-center justify-between px-5 py-4 border-b border-light-border dark:border-dark-border flex-shrink-0 cursor-grab active:cursor-grabbing"
+        >
           <div className="flex items-center gap-2">
             <MapPin className="w-5 h-5 text-primary" />
             <span className="font-bold text-light-main dark:text-dark-main">Share Location</span>

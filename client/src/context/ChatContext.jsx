@@ -1056,6 +1056,7 @@ export const ChatProvider = ({ children, initialUser }) => {
 
         // Start chat
         startChatWithUser,
+        loadConversations,
 
         // Friend system
         friends,

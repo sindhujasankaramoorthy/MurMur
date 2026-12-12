@@ -5,7 +5,10 @@ import {
   MessageSquarePlus, Loader2, UserRound, Phone, Check, CheckCheck
 } from "lucide-react";
 import Avatar from "./Avatar";
+import PullToRefresh from "./PullToRefresh";
 import { useChat } from "../context/ChatContext";
+import { haptic } from "../utils/haptics";
+import { triggerRipple } from "../utils/ripple";
 
 const ConversationList = ({ onSelectChat }) => {
   const {
@@ -15,6 +18,7 @@ const ConversationList = ({ onSelectChat }) => {
     friends,
     typingIndicators,
     startChatWithUser,
+    loadConversations,
     conversationsLoading,
     currentUser
   } = useChat();
@@ -266,7 +270,10 @@ const ConversationList = ({ onSelectChat }) => {
       </div>
 
       {/* Conversation Item List */}
-      <div className="flex-1 overflow-y-auto divide-y divide-light-border/40 dark:divide-dark-border/40 pb-[60px] md:pb-0">
+      <PullToRefresh
+        onRefresh={loadConversations}
+        className="flex-1 overflow-y-auto divide-y divide-light-border/40 dark:divide-dark-border/40 pb-[60px] md:pb-0"
+      >
         {conversationsLoading ? (
           <div className="flex items-center justify-center py-12 gap-2 text-light-muted dark:text-dark-muted">
             <Loader2 className="w-5 h-5 animate-spin text-primary" />
@@ -291,11 +298,13 @@ const ConversationList = ({ onSelectChat }) => {
             return (
               <div
                 key={item.id}
-                onClick={() => {
+                onClick={(e) => {
+                  triggerRipple(e);
+                  haptic.light();
                   selectConversation(item.id);
                   if (onSelectChat) onSelectChat(item.id);
                 }}
-                className={`flex items-center gap-3.5 p-3.5 cursor-pointer transition-all relative active:scale-[0.99] ${
+                className={`ripple-surface flex items-center gap-3.5 p-3.5 cursor-pointer transition-all relative active:scale-[0.985] ${
                   isSelected
                     ? "bg-[#DCD5F7]/30 dark:bg-[#50638F]/25 border-l-4 border-primary"
                     : "hover:bg-light-bg/70 dark:hover:bg-dark-bg/60 border-l-4 border-transparent"
@@ -345,7 +354,7 @@ const ConversationList = ({ onSelectChat }) => {
             );
           })
         )}
-      </div>
+      </PullToRefresh>
     </div>
   );
 };

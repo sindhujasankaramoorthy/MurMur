@@ -1,8 +1,9 @@
 // client/src/components/MessageList.jsx
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState, useCallback } from "react";
 import MessageItem from "./MessageItem";
 import { useChat } from "../context/ChatContext";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, ChevronDown } from "lucide-react";
+import { haptic } from "../utils/haptics";
 
 const TypingIndicator = ({ participant }) => (
   <div className="flex items-end gap-2 my-2.5">
@@ -39,8 +40,22 @@ const TypingIndicator = ({ participant }) => (
 
 const MessageList = ({ messages = [], participant, customBubbleColor }) => {
   const { currentUser, activeConversationId, typingIndicators } = useChat();
+  const scrollRef = useRef(null);
   const bottomRef = useRef(null);
+  const [showScrollBottom, setShowScrollBottom] = useState(false);
   const isTyping = typingIndicators[activeConversationId] || false;
+
+  const handleScroll = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    setShowScrollBottom(distanceFromBottom > 160);
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    haptic.light();
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, []);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -72,34 +87,52 @@ const MessageList = ({ messages = [], participant, customBubbleColor }) => {
   }
 
   return (
-    <div className="flex-1 overflow-y-auto px-4 md:px-8 py-4 space-y-4">
-      {Object.entries(grouped).map(([date, dateMessages]) => (
-        <div key={date} className="space-y-1">
-          {/* Date Separator Pill */}
-          <div className="flex items-center justify-center my-4">
-            <span className="px-3 py-1 rounded-full bg-light-surface/80 dark:bg-dark-surface/80 border border-light-border/60 dark:border-dark-border/60 text-[11px] font-semibold text-light-muted dark:text-dark-muted shadow-soft-sm backdrop-blur-sm select-none">
-              {date}
-            </span>
+    <div className="relative flex-1 flex flex-col overflow-hidden">
+      <div
+        ref={scrollRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 md:px-8 py-4 space-y-4"
+      >
+        {Object.entries(grouped).map(([date, dateMessages]) => (
+          <div key={date} className="space-y-1">
+            {/* Date Separator Pill */}
+            <div className="flex items-center justify-center my-4">
+              <span className="px-3 py-1 rounded-full bg-light-surface/80 dark:bg-dark-surface/80 border border-light-border/60 dark:border-dark-border/60 text-[11px] font-semibold text-light-muted dark:text-dark-muted shadow-soft-sm backdrop-blur-sm select-none">
+                {date}
+              </span>
+            </div>
+
+            {dateMessages.map((msg) => (
+              <MessageItem
+                key={msg.id}
+                message={msg}
+                isMe={msg.senderId === currentUser.id}
+                participant={participant}
+                customBubbleColor={customBubbleColor}
+              />
+            ))}
           </div>
+        ))}
 
-          {dateMessages.map((msg) => (
-            <MessageItem
-              key={msg.id}
-              message={msg}
-              isMe={msg.senderId === currentUser.id}
-              participant={participant}
-              customBubbleColor={customBubbleColor}
-            />
-          ))}
-        </div>
-      ))}
+        {/* Typing Indicator */}
+        {isTyping && (
+          <TypingIndicator participant={participant} />
+        )}
 
-      {/* Typing Indicator */}
-      {isTyping && (
-        <TypingIndicator participant={participant} />
+        <div ref={bottomRef} />
+      </div>
+
+      {/* Android-style Scroll-to-Bottom FAB */}
+      {showScrollBottom && (
+        <button
+          type="button"
+          onClick={scrollToBottom}
+          aria-label="Scroll to latest messages"
+          className="tap-scale animate-android-sheet absolute bottom-4 right-4 z-20 w-10 h-10 rounded-full bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-lg flex items-center justify-center text-primary dark:text-secondary hover:bg-light-bg dark:hover:bg-dark-bg"
+        >
+          <ChevronDown className="w-5 h-5" />
+        </button>
       )}
-
-      <div ref={bottomRef} />
     </div>
   );
 };

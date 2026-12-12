@@ -106,13 +106,13 @@ const Profile = () => {
       {/* Profile Header Banner & Avatar Card */}
       <div className="rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft overflow-hidden">
         {/* Decorative Cover */}
-        <div className="h-40 md:h-52 bg-gradient-to-r from-primary via-primary-hover to-secondary relative p-4 flex justify-between items-start">
-          <div className="px-3 py-1.5 rounded-full bg-black/20 backdrop-blur-sm text-white text-xs font-semibold flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-secondary" />
-            <span>MurMur Profile</span>
+        <div className="h-40 md:h-52 bg-gradient-to-r from-primary via-primary-hover to-secondary relative p-3.5 sm:p-4 flex justify-between items-start gap-2">
+          <div className="px-2.5 sm:px-3 py-1.5 rounded-full bg-black/20 backdrop-blur-sm text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap flex-shrink-0">
+            <Sparkles className="w-3.5 h-3.5 text-secondary flex-shrink-0" />
+            <span><span className="hidden sm:inline">MurMur </span>Profile</span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
             <button
               type="button"
               onClick={() => navigate("/dashboard/calls")}
@@ -135,7 +135,7 @@ const Profile = () => {
             <select
               value={currentUser.status || "online"}
               onChange={(e) => handleQuickStatusChange(e.target.value)}
-              className="bg-black/30 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1.5 rounded-full border border-white/20 focus:outline-none cursor-pointer"
+              className="bg-black/30 backdrop-blur-sm text-white text-xs font-semibold px-2.5 sm:px-3 py-1.5 rounded-full border border-white/20 focus:outline-none cursor-pointer"
             >
               <option value="online" className="text-black">🟢 Online</option>
               <option value="away" className="text-black">🟡 Away</option>
