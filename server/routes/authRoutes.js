@@ -8,7 +8,8 @@ import {
   resendRegistrationOTP,
   login,
   getMe,
-  completeOnboarding
+  completeOnboarding,
+  LONG_JWT_EXPIRES_IN
 } from "../controllers/authController.js";
 import protect from "../middleware/auth.js";
 
@@ -51,7 +52,7 @@ router.get("/google/callback", (req, res, next) => {
     const { user, isNew } = result;
 
     const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
-      expiresIn: process.env.JWT_EXPIRES_IN || "7d"
+      expiresIn: LONG_JWT_EXPIRES_IN
     });
 
     const params = new URLSearchParams({ google_token: token });

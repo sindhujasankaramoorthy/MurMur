@@ -6,10 +6,13 @@ import MessageInput from "../components/MessageInput";
 import WelcomeScreen from "../components/WelcomeScreen";
 import ChatCustomizerModal from "../components/ChatCustomizerModal";
 import { useChat, PRESET_WALLPAPERS } from "../context/ChatContext";
+import { useBackClose } from "../hooks/useBackClose";
 
 const Chat = ({ onBack }) => {
   const { activeConversation, activeParticipant, chatCustomization } = useChat();
   const [showCustomizer, setShowCustomizer] = useState(false);
+
+  useBackClose(showCustomizer, () => setShowCustomizer(false));
 
   if (!activeConversation || !activeParticipant) {
     return <WelcomeScreen />;
@@ -48,7 +51,7 @@ const Chat = ({ onBack }) => {
       </div>
 
       {/* Message Stream */}
-      <div className="flex-1 relative z-10 flex flex-col overflow-hidden">
+      <div className="flex-1 flex flex-col overflow-hidden">
         <MessageList
           messages={activeConversation.messages}
           participant={activeParticipant}
@@ -57,7 +60,7 @@ const Chat = ({ onBack }) => {
       </div>
 
       {/* Bottom Message Input Bar */}
-      <div className="relative z-10">
+      <div>
         <MessageInput conversationId={activeConversation.id} />
       </div>
 

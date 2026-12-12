@@ -1,5 +1,5 @@
 ﻿// client/src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import api from "../api/client";
 import { detachPushSubscription } from "../hooks/usePushNotifications";
 
@@ -24,9 +24,37 @@ const mapBackendUser = (user) => ({
   stats: { friends: 0, conversations: 0, mediaShared: 0 }
 });
 
+// Decode JWT payload safely without external libs to check local expiry
+const isTokenLocallyValid = (token) => {
+  if (!token || typeof token !== "string") return false;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return false;
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const payload = JSON.parse(atob(base64));
+    if (!payload?.id) return false;
+    if (payload.exp && payload.exp * 1000 <= Date.now()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+const readCachedAuth = () => {
+  try {
+    const token = localStorage.getItem("murmur-token");
+    if (!isTokenLocallyValid(token)) return { token: null, user: null };
+    const rawUser = localStorage.getItem("murmur-auth-user");
+    const user = rawUser ? JSON.parse(rawUser) : null;
+    return { token, user: user?.id ? user : null };
+  } catch {
+    return { token: null, user: null };
+  }
+};
+
 // Persist auth data into localStorage so ChatContext and other parts can read it
 const persistAuth = (mappedUser, token) => {
-  localStorage.setItem("murmur-token", token);
+  if (token) localStorage.setItem("murmur-token", token);
   localStorage.setItem("murmur-auth-user", JSON.stringify(mappedUser));
   localStorage.setItem("murmur-auth-session", "true");
   localStorage.setItem("murmur-profile", JSON.stringify(mappedUser));
@@ -57,56 +85,85 @@ const consumeOAuthRedirect = () => {
 const oauthRedirect = consumeOAuthRedirect();
 
 export const AuthProvider = ({ children }) => {
-  const [authUser, setAuthUser] = useState(null);
+  const initialCache = !oauthRedirect ? readCachedAuth() : { token: localStorage.getItem("murmur-token"), user: null };
+
+  const [authUser, setAuthUser] = useState(initialCache.user);
   const [oauthError, setOauthError] = useState(oauthRedirect?.error || null);
   const [postLoginPath, setPostLoginPath] = useState(
     oauthRedirect?.isNew ? "/setup-profile" : "/dashboard"
   );
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
-
-  // isAuthLoading stays true while we verify an existing token on startup.
-  // Components should show a spinner rather than redirect during this window.
-  const [isAuthLoading, setIsAuthLoading] = useState(
-    () => !!localStorage.getItem("murmur-token")
+  // Instant optimistic authentication if we have a valid token + cached user!
+  const [isAuthenticated, setIsAuthenticated] = useState(
+    Boolean(initialCache.token && initialCache.user)
   );
 
-  // ── On mount: validate any stored token ──────────────────────────────────────
-  useEffect(() => {
-    const verifyToken = async () => {
-      const token = localStorage.getItem("murmur-token");
-      if (!token) {
-        setIsAuthLoading(false);
-        return;
-      }
+  // Only block behind a startup spinner when we have a token (e.g. fresh Google OAuth)
+  // with no cached user profile yet.
+  const [isAuthLoading, setIsAuthLoading] = useState(
+    () => Boolean(initialCache.token && !initialCache.user)
+  );
 
-      try {
-        const data = await api.get("/auth/me");
-        const mapped = mapBackendUser(data.user);
-        setAuthUser(mapped);
-        setIsAuthenticated(true);
-        // Refresh stored user in case profile changed
-        localStorage.setItem("murmur-auth-user", JSON.stringify(mapped));
-        localStorage.setItem("murmur-profile", JSON.stringify(mapped));
-      } catch {
-        // Token expired, revoked, or server unreachable — clear local session
+  // ── Background session verification + sliding token renewal ─────────────────
+  const revalidateSession = useCallback(async () => {
+    const token = localStorage.getItem("murmur-token");
+    if (!token) {
+      setIsAuthLoading(false);
+      return;
+    }
+
+    if (!isTokenLocallyValid(token)) {
+      clearAuth();
+      setIsAuthenticated(false);
+      setAuthUser(null);
+      setIsAuthLoading(false);
+      return;
+    }
+
+    try {
+      const data = await api.get("/auth/me", { retries: 2, timeout: 45000 });
+      const mapped = mapBackendUser(data.user);
+      setAuthUser(mapped);
+      setIsAuthenticated(true);
+      // Persist user + any sliding-renewed JWT returned by the backend
+      persistAuth(mapped, data.token || token);
+    } catch (err) {
+      // Only log out when server explicitly rejects the token (401/404).
+      // Keep cached prolonged login alive during offline / Render cold starts / 5xx!
+      if (err.status === 401 || err.status === 404) {
         clearAuth();
         setIsAuthenticated(false);
         setAuthUser(null);
-      } finally {
-        setIsAuthLoading(false);
+      }
+    } finally {
+      setIsAuthLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    revalidateSession();
+
+    // Refresh session silently when app comes back to foreground
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && localStorage.getItem("murmur-token")) {
+        revalidateSession();
       }
     };
-
-    verifyToken();
-  }, []);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [revalidateSession]);
 
   // ── login ─────────────────────────────────────────────────────────────────────
   const login = async ({ identifier, password, rememberMe = true }) => {
     try {
-      const data = await api.post("/auth/login", {
-        identifier: identifier.trim(),
-        password
-      });
+      const data = await api.post(
+        "/auth/login",
+        {
+          identifier: identifier.trim(),
+          password,
+          rememberMe
+        },
+        { timeout: 55000, retries: 2 }
+      );
 
       const mapped = mapBackendUser(data.user);
       persistAuth(mapped, data.token);
@@ -117,6 +174,7 @@ export const AuthProvider = ({ children }) => {
         localStorage.removeItem("murmur-remembered-identifier");
       }
 
+      setPostLoginPath(mapped.onboardingCompleted ? "/dashboard" : "/onboarding");
       setAuthUser(mapped);
       setIsAuthenticated(true);
 
@@ -143,7 +201,7 @@ export const AuthProvider = ({ children }) => {
         username:    cleanUsername.toLowerCase(),
         email:       email.trim().toLowerCase(),
         password
-      });
+      }, { timeout: 45000 });
       // Persist session token so OTP page survives a refresh
       sessionStorage.setItem("murmur-reg-session", data.sessionToken);
       sessionStorage.setItem("murmur-reg-email",   email.trim().toLowerCase());
@@ -161,13 +219,14 @@ export const AuthProvider = ({ children }) => {
   // ── verifyOTP — step 2: check code, create account, log in ───────────────────
   const verifyOTP = async ({ sessionToken, otp }) => {
     try {
-      const data = await api.post("/auth/register/verify-otp", { sessionToken, otp });
+      const data = await api.post("/auth/register/verify-otp", { sessionToken, otp }, { timeout: 45000 });
 
       const mapped = mapBackendUser(data.user);
       persistAuth(mapped, data.token);
       sessionStorage.removeItem("murmur-reg-session");
       sessionStorage.removeItem("murmur-reg-email");
 
+      setPostLoginPath("/setup-profile");
       setAuthUser(mapped);
       setIsAuthenticated(true);
 
@@ -244,7 +303,6 @@ export const AuthProvider = ({ children }) => {
     setAuthUser(null);
     setPostLoginPath("/dashboard");
     setOauthError(null);
-    // ChatProvider unmounts with the Dashboard on redirect — no extra cleanup needed
   };
 
   // ── forgotPassword (mock — full reset email flow in a later build) ────────────
@@ -252,7 +310,6 @@ export const AuthProvider = ({ children }) => {
     if (!email || !email.includes("@")) {
       return { success: false, error: "Please provide a valid email address." };
     }
-    // Simulated delay
     await new Promise((r) => setTimeout(r, 600));
     return {
       success: true,

@@ -1,5 +1,6 @@
 // client/src/components/QRCodeModal.jsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import {
   X, Download, Share2, RefreshCw, QrCode, Loader2, AlertCircle, Check
 } from "lucide-react";
@@ -109,9 +110,12 @@ const QRCodeModal = ({ onClose }) => {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-light-surface dark:bg-dark-surface rounded-3xl border border-light-border dark:border-dark-border shadow-soft-lg overflow-hidden">
+  return createPortal(
+    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={onClose}>
+      <div
+        className="w-full max-w-sm bg-light-surface dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border-t sm:border border-light-border dark:border-[#262626] shadow-soft-lg overflow-hidden max-h-[92dvh] overflow-y-auto"
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-light-border/60 dark:border-dark-border/60">
@@ -214,7 +218,8 @@ const QRCodeModal = ({ onClose }) => {
           </p>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

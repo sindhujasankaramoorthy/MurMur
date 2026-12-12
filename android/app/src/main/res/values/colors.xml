@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Taken from the web app's manifest and Tailwind theme. -->
-    <color name="themeColor">#50638F</color>
-    <color name="themeColorDark">#171923</color>
-    <color name="navigationColor">#FFFFFF</color>
-    <color name="navigationColorDark">#232840</color>
-    <color name="backgroundColor">#1C2033</color>
+    <!-- Instagram Dark OLED palette matching the web app. -->
+    <color name="themeColor">#000000</color>
+    <color name="themeColorDark">#000000</color>
+    <color name="navigationColor">#000000</color>
+    <color name="navigationColorDark">#000000</color>
+    <color name="backgroundColor">#000000</color>
     <color name="iconBackground">#BFBFBF</color>
 </resources>

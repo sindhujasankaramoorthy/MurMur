@@ -89,7 +89,7 @@ const ProfileSetup = () => {
   }, []);
 
   const handleSave = async (skip = false) => {
-    if (skip) { setIsSkipping(true); navigate("/onboarding"); return; }
+    if (skip) { setIsSkipping(true); navigate("/onboarding", { replace: true }); return; }
     if (!displayName.trim()) { setError("Display name cannot be empty."); return; }
 
     setIsSaving(true);
@@ -112,7 +112,7 @@ const ProfileSetup = () => {
 
     if (result.success) {
       setSaved(true);
-      setTimeout(() => navigate("/onboarding"), 800);
+      setTimeout(() => navigate("/onboarding", { replace: true }), 600);
     } else {
       setError(result.error || "Could not save profile. Please try again.");
     }
@@ -126,11 +126,8 @@ const ProfileSetup = () => {
   const hasAvatar = avatarPreview || selectedAvatar;
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-light-bg dark:bg-dark-bg text-light-main dark:text-dark-main transition-colors duration-300">
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 rounded-full bg-primary/10 dark:bg-primary/20 blur-3xl pointer-events-none" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 rounded-full bg-secondary/30 dark:bg-secondary/15 blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-md bg-light-surface dark:bg-dark-surface rounded-3xl p-8 sm:p-10 border border-light-border dark:border-dark-border shadow-soft-lg relative z-10 space-y-7">
+    <div className="min-h-[100dvh] w-full flex items-center justify-center p-4 bg-light-bg dark:bg-black text-light-main dark:text-white transition-colors duration-200 overflow-y-auto">
+      <div className="w-full max-w-md bg-light-surface dark:bg-black sm:border border-light-border dark:border-[#262626] rounded-2xl p-7 sm:p-9 relative z-10 space-y-6">
 
         {/* Header */}
         <div className="text-center space-y-2">

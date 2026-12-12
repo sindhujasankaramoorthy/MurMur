@@ -83,20 +83,20 @@ const ChatSearch = ({ conversationId, onNavigate, onClose }) => {
   };
 
   return (
-    <div className="bg-light-surface dark:bg-dark-surface border-b border-light-border dark:border-dark-border">
+    <div className="bg-light-surface dark:bg-[#121212] border-b border-light-border dark:border-[#262626]">
       {/* Search bar */}
       <div className="flex items-center gap-2 px-3 py-2">
-        <Search className="w-4 h-4 text-light-muted dark:text-dark-muted flex-shrink-0" />
+        <Search className="w-4 h-4 text-light-muted dark:text-[#A8A8A8] flex-shrink-0" />
         <input
           ref={inputRef}
           type="text"
           value={query}
           onChange={handleChange}
           placeholder="Search messages…"
-          className="flex-1 bg-transparent text-sm text-light-main dark:text-dark-main placeholder:text-light-muted dark:placeholder:text-dark-muted outline-none"
+          className="flex-1 bg-transparent text-base md:text-sm text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] outline-none"
         />
         {loading && (
-          <span className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin flex-shrink-0" />
+          <span className="w-4 h-4 border-2 border-[#0095F6] border-t-transparent rounded-full animate-spin flex-shrink-0" />
         )}
         {results.length > 0 && (
           <span className="text-xs text-light-muted dark:text-dark-muted flex-shrink-0">

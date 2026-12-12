@@ -51,7 +51,7 @@ const IncomingCallModal = () => {
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-4">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" />
 
-      <div className="relative w-full sm:max-w-xs bg-[#1e2535] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
+      <div className="relative w-full sm:max-w-xs bg-[#1C1C1E] border-t sm:border border-[#262626] rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden">
         <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-primary/40 to-transparent pointer-events-none" />
 
         <div className="flex flex-col items-center pt-8 pb-6 px-6 relative z-10">

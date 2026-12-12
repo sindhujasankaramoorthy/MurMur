@@ -8,10 +8,11 @@ import { sendOTPEmail } from "../utils/email.js";
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-const signToken = (id) =>
-  jwt.sign({ id }, process.env.JWT_SECRET, {
-    expiresIn: process.env.JWT_EXPIRES_IN || "7d"
-  });
+const SHORT_JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
+export const LONG_JWT_EXPIRES_IN = process.env.JWT_LONG_EXPIRES_IN || "90d";
+
+const signToken = (id, expiresIn = LONG_JWT_EXPIRES_IN) =>
+  jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn });
 
 // Short-lived token that proves the client owns a pending registration slot.
 // Never contains the OTP itself.
@@ -293,7 +294,7 @@ export const resendRegistrationOTP = async (req, res, next) => {
 // ── POST /api/auth/login ──────────────────────────────────────────────────────
 export const login = async (req, res, next) => {
   try {
-    const { identifier, password } = req.body;
+    const { identifier, password, rememberMe = true } = req.body;
 
     if (!identifier || !password) {
       return res.status(400).json({
@@ -324,7 +325,8 @@ export const login = async (req, res, next) => {
       });
     }
 
-    const token = signToken(user._id);
+    const expiresIn = rememberMe === false ? SHORT_JWT_EXPIRES_IN : LONG_JWT_EXPIRES_IN;
+    const token = signToken(user._id, expiresIn);
 
     res.json({
       success: true,
@@ -338,13 +340,25 @@ export const login = async (req, res, next) => {
 };
 
 // ── GET /api/auth/me (protected) ──────────────────────────────────────────────
+// Supports sliding session renewal: if token was issued > 24h ago (or explicitly
+// requested), issue a fresh long-lived token so active users stay signed in.
 export const getMe = async (req, res, next) => {
   try {
     const user = await User.findById(req.userId);
     if (!user) {
       return res.status(404).json({ success: false, message: "User not found." });
     }
-    res.json({ success: true, user: safeUser(user) });
+
+    const tokenAgeSec = req.tokenIssuedAt
+      ? Math.floor(Date.now() / 1000) - req.tokenIssuedAt
+      : Infinity;
+    const shouldRefresh = tokenAgeSec > 86400; // renew once a day on active use
+
+    res.json({
+      success: true,
+      user: safeUser(user),
+      ...(shouldRefresh ? { token: signToken(user._id) } : {})
+    });
   } catch (err) {
     next(err);
   }

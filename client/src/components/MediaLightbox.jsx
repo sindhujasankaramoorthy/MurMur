@@ -1,5 +1,6 @@
 // client/src/components/MediaLightbox.jsx
 import React, { useEffect } from "react";
+import { createPortal } from "react-dom";
 import { X, Download, ExternalLink } from "lucide-react";
 
 const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
@@ -21,7 +22,7 @@ const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
     a.click();
   };
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 bg-black/90 z-[100] flex items-center justify-center p-4 animate-in fade-in duration-150"
       onClick={onClose}
@@ -80,7 +81,8 @@ const MediaLightbox = ({ src, type = "image", fileName, onClose }) => {
           </video>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -20,6 +20,7 @@ const protect = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     req.userId = decoded.id;
+    req.tokenIssuedAt = decoded.iat || null;
     next();
   } catch (err) {
     // Pass JWT errors to the centralized errorHandler

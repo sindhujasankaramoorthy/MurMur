@@ -4,7 +4,7 @@ import {
   Palette, Moon, Sun, Bell, Lock, Shield,
   Check, LogOut, Sparkles, RotateCcw,
   AlertCircle, CheckCircle2, Loader2, Trash2, Volume2, VolumeX,
-  Eye, EyeOff, Chrome
+  Eye, EyeOff, Chrome, ArrowLeft
 } from "lucide-react";
 import { useTheme } from "../context/ThemeContext";
 import { useAuth } from "../context/AuthContext";
@@ -118,7 +118,7 @@ const PrivacyTab = () => {
   );
 
   return (
-    <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-4">
+    <div className="p-6 md:p-8 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-4">
       <div>
         <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Privacy Settings</h3>
         <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
@@ -243,7 +243,7 @@ const AccountTab = ({ logout, navigate, authUser }) => {
   );
 
   return (
-    <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-8">
+    <div className="p-6 md:p-8 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-8">
       <div>
         <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Account & Security</h3>
         <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
@@ -462,7 +462,7 @@ const NotificationsTab = () => {
   ];
 
   return (
-    <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
+    <div className="p-6 md:p-8 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
       <div>
         <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Notification Preferences</h3>
         <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">
@@ -528,15 +528,28 @@ const Settings = () => {
   ];
 
   return (
-    <div className="p-4 md:p-8 max-w-4xl mx-auto space-y-6">
-      <div>
-        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-light-main dark:text-dark-main">Settings</h1>
-        <p className="text-xs md:text-sm text-light-muted dark:text-dark-muted mt-1">
-          Customize your MurMur messaging experience, themes and preferences
-        </p>
+    <div
+      className="p-4 md:p-8 max-w-4xl mx-auto space-y-6"
+      style={{ paddingTop: "max(16px, env(safe-area-inset-top, 16px))" }}
+    >
+      <div className="flex items-center gap-3">
+        <button
+          type="button"
+          onClick={() => navigate("/dashboard/profile")}
+          className="md:hidden min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626]"
+          aria-label="Back to profile"
+        >
+          <ArrowLeft className="w-5 h-5" />
+        </button>
+        <div>
+          <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-light-main dark:text-dark-main">Settings</h1>
+          <p className="text-xs md:text-sm text-light-muted dark:text-dark-muted mt-0.5">
+            Customize your MurMur messaging experience, themes and preferences
+          </p>
+        </div>
       </div>
 
-      <div className="flex gap-2 overflow-x-auto pb-1 border-b border-light-border dark:border-dark-border text-xs font-semibold">
+      <div className="flex gap-2 overflow-x-auto no-scrollbar pb-2 border-b border-light-border dark:border-[#262626] text-xs font-semibold">
         {tabs.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -544,13 +557,13 @@ const Settings = () => {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl whitespace-nowrap transition-all ${
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-full whitespace-nowrap transition-all ${
                 isActive
-                  ? "bg-primary text-white shadow-soft font-bold"
-                  : "text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-surface dark:hover:bg-dark-surface"
+                  ? "bg-light-main dark:bg-white text-light-surface dark:text-black font-bold"
+                  : "bg-light-received dark:bg-[#1C1C1E] text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white"
               }`}
             >
-              <Icon className="w-4 h-4 flex-shrink-0" />
+              <Icon className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{tab.label}</span>
             </button>
           );
@@ -558,17 +571,17 @@ const Settings = () => {
       </div>
 
       {activeTab === "chat" && (
-        <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft">
+        <div className="p-5 md:p-7 rounded-2xl bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626] shadow-soft">
           <div className="mb-4">
-            <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Chat Theme & Wallpapers</h3>
-            <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">Select custom bubble colors and wallpaper patterns.</p>
+            <h3 className="text-base font-bold text-light-main dark:text-white">Chat Theme &amp; Backgrounds</h3>
+            <p className="text-xs text-light-muted dark:text-[#A8A8A8] mt-0.5">Select bubble colors and chat backgrounds.</p>
           </div>
           <ChatCustomizerView />
         </div>
       )}
 
       {activeTab === "appearance" && (
-        <div className="p-6 md:p-8 rounded-3xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
+        <div className="p-6 md:p-8 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft space-y-6">
           <div>
             <h3 className="text-lg font-bold text-light-main dark:text-dark-main">Application Theme</h3>
             <p className="text-xs text-light-muted dark:text-dark-muted mt-0.5">Choose your preferred interface appearance.</p>
@@ -584,13 +597,13 @@ const Settings = () => {
               <p className="text-xs text-light-muted dark:text-dark-muted mt-1">Soft slate palette with clean white surfaces.</p>
             </div>
             <div onClick={() => { if (!isDark) toggleTheme(); }}
-              className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${isDark ? "border-primary bg-primary/10 shadow-soft" : "border-light-border dark:border-dark-border hover:border-primary/50"}`}>
+              className={`p-5 rounded-2xl border-2 cursor-pointer transition-all ${isDark ? "border-[#0095F6] bg-[#0095F6]/10 shadow-soft" : "border-light-border dark:border-[#262626] hover:border-[#0095F6]/50"}`}>
               <div className="flex items-center justify-between mb-3">
-                <div className="w-9 h-9 rounded-xl bg-indigo-950 text-indigo-400 flex items-center justify-center"><Moon className="w-5 h-5" /></div>
-                {isDark && <span className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center"><Check className="w-3.5 h-3.5 stroke-[3]" /></span>}
+                <div className="w-9 h-9 rounded-xl bg-black border border-[#262626] text-white flex items-center justify-center"><Moon className="w-5 h-5" /></div>
+                {isDark && <span className="w-5 h-5 rounded-full bg-[#0095F6] text-white flex items-center justify-center"><Check className="w-3.5 h-3.5 stroke-[3]" /></span>}
               </div>
-              <h4 className="font-bold text-sm text-light-main dark:text-dark-main">Dark Mode</h4>
-              <p className="text-xs text-light-muted dark:text-dark-muted mt-1">Deep midnight slate that reduces eye fatigue.</p>
+              <h4 className="font-bold text-sm text-light-main dark:text-white">Dark Mode</h4>
+              <p className="text-xs text-light-muted dark:text-[#A8A8A8] mt-1">True OLED black inspired by Instagram Dark Mode.</p>
             </div>
           </div>
           <div className="pt-6 border-t border-light-border/60 dark:border-dark-border/60 space-y-4">
@@ -605,22 +618,24 @@ const Settings = () => {
                 <RotateCcw className="w-3 h-3" /> Reset to Default
               </button>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               {presetThemes.map((preset) => {
                 const isSelected = activeTheme.id === preset.id;
                 return (
                   <div key={preset.id} onClick={() => selectPresetTheme(preset.id)}
-                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3 relative ${isSelected ? "border-primary bg-primary/5 shadow-soft" : "border-light-border dark:border-dark-border hover:border-primary/50"}`}>
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer transition-all flex items-center gap-3 ${isSelected ? "border-[#0095F6] bg-[#0095F6]/10" : "border-light-border dark:border-[#262626] hover:border-[#0095F6]/50"}`}>
                     <div className="w-8 h-8 rounded-full flex items-center justify-center text-white shadow-soft flex-shrink-0" style={{ backgroundColor: preset.primary }}>
                       {isSelected && <Check className="w-4 h-4 stroke-[3]" />}
                     </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-light-main dark:text-dark-main truncate">{preset.name}</p>
-                      <p className="text-[10px] text-light-muted dark:text-dark-muted font-mono truncate">{preset.primary}</p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-xs font-bold text-light-main dark:text-white truncate">{preset.name}</p>
+                        {preset.badge && (
+                          <span className="px-1.5 py-0.5 rounded text-[9px] font-bold bg-[#0095F6]/15 text-[#0095F6] flex-shrink-0">{preset.badge}</span>
+                        )}
+                      </div>
+                      <p className="text-[10px] text-light-muted dark:text-[#A8A8A8] font-mono truncate">{preset.primary}</p>
                     </div>
-                    {preset.badge && (
-                      <span className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-bold bg-primary/10 text-primary">{preset.badge}</span>
-                    )}
                   </div>
                 );
               })}

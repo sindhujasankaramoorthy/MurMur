@@ -8,21 +8,21 @@ import { setActiveConvId } from "../utils/activeConv";
 export const ChatContext = createContext();
 
 export const PRESET_BUBBLE_COLORS = [
-  { id: "default",  name: "Classic Slate",    color: "#50638F" },
-  { id: "indigo",   name: "Royal Indigo",     color: "#6366F1" },
-  { id: "violet",   name: "Electric Violet",  color: "#7657F6" },
-  { id: "rose",     name: "Soft Blush",       color: "#EC4899" },
-  { id: "emerald",  name: "Fresh Mint",       color: "#10B981" },
-  { id: "amber",    name: "Warm Amber",       color: "#F59E0B" },
-  { id: "cyan",     name: "Sky Cyan",         color: "#0EA5E9" }
+  { id: "insta-gradient", name: "Insta Gradient", color: "linear-gradient(135deg, #5B51D8 0%, #833AB4 52%, #C13584 100%)" },
+  { id: "insta-blue",     name: "Direct Blue",    color: "#3797F0" },
+  { id: "violet",         name: "Electric Violet",color: "#7657F6" },
+  { id: "rose",           name: "Insta Berry",    color: "#E1306C" },
+  { id: "emerald",        name: "Fresh Mint",     color: "#10B981" },
+  { id: "amber",          name: "Sunset Gold",    color: "#F59E0B" },
+  { id: "default",        name: "Classic Slate",  color: "#50638F" }
 ];
 
 export const PRESET_WALLPAPERS = [
-  { id: "none",           name: "Default Clean",   bgClass: "bg-light-bg dark:bg-dark-bg",                                                                                                                                                                                       preview: "#F1F0F6" },
-  { id: "mesh-soft",      name: "Soft Lavender",   bgClass: "bg-gradient-to-br from-[#EAE6F8] via-[#F4F3FB] to-[#E3E8F8] dark:from-[#1E2235] dark:via-[#191D2B] dark:to-[#22273D]",                                                                                             preview: "linear-gradient(135deg, #EAE6F8, #E3E8F8)" },
-  { id: "gradient-sunset", name: "Pastel Dusk",    bgClass: "bg-gradient-to-tr from-[#FBE8E8] via-[#F6EEFA] to-[#E5ECF9] dark:from-[#2B1F2D] dark:via-[#1C2030] dark:to-[#172535]",                                                                                             preview: "linear-gradient(135deg, #FBE8E8, #E5ECF9)" },
-  { id: "dots-minimal",   name: "Subtle Grid",     bgClass: "bg-light-bg dark:bg-dark-bg bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]",                                                   preview: "radial-gradient(#94a3b8 1.5px, #F1F0F6 1.5px)" },
-  { id: "dark-mesh",      name: "Midnight Flow",   bgClass: "bg-gradient-to-br from-[#1C2237] via-[#161B29] to-[#252E4A]",                                                                                                                                                       preview: "linear-gradient(135deg, #1C2237, #252E4A)" }
+  { id: "none",           name: "Pure Black",     bgClass: "bg-light-bg dark:bg-dark-bg",                                                                                                                                                                                       preview: "#000000" },
+  { id: "mesh-soft",      name: "Insta Dusk",     bgClass: "bg-gradient-to-br from-[#EAE6F8] via-[#F4F3FB] to-[#E3E8F8] dark:from-[#120D1D] dark:via-[#000000] dark:to-[#190D1C]",                                                                                             preview: "linear-gradient(135deg, #2D1B4E, #000000)" },
+  { id: "gradient-sunset", name: "Sunset Glow",   bgClass: "bg-gradient-to-tr from-[#FBE8E8] via-[#F6EEFA] to-[#E5ECF9] dark:from-[#26111B] dark:via-[#09090B] dark:to-[#101829]",                                                                                             preview: "linear-gradient(135deg, #3D1628, #101829)" },
+  { id: "dots-minimal",   name: "Subtle Grid",    bgClass: "bg-light-bg dark:bg-dark-bg bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#262626_1px,transparent_1px)] [background-size:16px_16px]",                                                   preview: "#000000 radial-gradient(#3F3F46 1px, transparent 1px) 0 0 / 12px 12px" },
+  { id: "dark-mesh",      name: "Midnight Flow",  bgClass: "bg-gradient-to-br from-[#121212] via-[#000000] to-[#1A1A2E]",                                                                                                                                                       preview: "linear-gradient(135deg, #121212, #1A1A2E)" }
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -71,8 +71,7 @@ const mapMessage = (msg) => ({
   locationData:       msg.locationData       || null
 });
 
-const DEFAULT_AVATAR =
-  "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=240&auto=format&fit=crop&q=80";
+const DEFAULT_AVATAR = "";
 
 const mapConversation = (conv, currentUserId) => {
   const otherParticipant = (conv.participants || []).find(
@@ -149,8 +148,17 @@ export const ChatProvider = ({ children, initialUser }) => {
     }
   }, [initialUser?.id]);
 
-  // ── Real-API conversations + messages ────────────────────────────────────────
-  const [conversations, setConversations] = useState([]);
+  const defaultBubbleColor = PRESET_BUBBLE_COLORS[0].color;
+
+  // ── Real-API conversations + messages (seeded from localStorage cache for instant load) ──
+  const [conversations, setConversations] = useState(() => {
+    try {
+      const uid = initialUser?.id;
+      if (!uid) return [];
+      const cached = localStorage.getItem(`murmur-cache-convs-${uid}`);
+      return cached ? JSON.parse(cached) : [];
+    } catch { return []; }
+  });
   const [messages, setMessages] = useState({});               // { convId: Message[] }
   const [activeConversationId, setActiveConversationId] = useState(null);
   const [typingIndicators, setTypingIndicators] = useState({}); // { convId: boolean }
@@ -165,8 +173,15 @@ export const ChatProvider = ({ children, initialUser }) => {
     activeConversationIdRef.current = activeConversationId;
   }, [activeConversationId]);
 
-  // ── Friend system state (loaded from real API) ───────────────────────────────
-  const [friends, setFriends] = useState([]);
+  // ── Friend system state (seeded from localStorage cache, synced from API) ────
+  const [friends, setFriends] = useState(() => {
+    try {
+      const uid = initialUser?.id;
+      if (!uid) return [];
+      const cached = localStorage.getItem(`murmur-cache-friends-${uid}`);
+      return cached ? JSON.parse(cached) : [];
+    } catch { return []; }
+  });
   const [friendRequests, setFriendRequests] = useState([]);
   const [sentRequests, setSentRequests] = useState([]);
   const [friendsLoading, setFriendsLoading] = useState(false);
@@ -174,14 +189,14 @@ export const ChatProvider = ({ children, initialUser }) => {
   // ── Chat theme customization (persisted) ─────────────────────────────────────
   const [chatCustomization, setChatCustomization] = useState(() => {
     try {
-      const saved = localStorage.getItem("murmur-chat-theme");
-      return saved ? JSON.parse(saved) : { bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" };
-    } catch { return { bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" }; }
+      const saved = localStorage.getItem("murmur-chat-theme-v2");
+      return saved ? JSON.parse(saved) : { bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" };
+    } catch { return { bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" }; }
   });
 
   // ── Persist localStorage (friends/theme) ─────────────────────────────────────
   useEffect(() => {
-    try { localStorage.setItem("murmur-chat-theme", JSON.stringify(chatCustomization)); }
+    try { localStorage.setItem("murmur-chat-theme-v2", JSON.stringify(chatCustomization)); }
     catch (e) { console.warn("Failed saving chat customization", e); }
   }, [chatCustomization]);
 
@@ -195,19 +210,23 @@ export const ChatProvider = ({ children, initialUser }) => {
   // ── Load conversations from API ───────────────────────────────────────────────
   const loadConversations = useCallback(async () => {
     if (!currentUser?.id) return;
-    setConversationsLoading(true);
+    // Only show spinner when we have nothing cached yet
+    if (conversations.length === 0) setConversationsLoading(true);
     try {
       const data = await api.get("/conversations");
       const mapped = (data.conversations || [])
         .map((c) => mapConversation(c, currentUser.id))
         .filter(Boolean);
       setConversations(mapped);
+      try {
+        localStorage.setItem(`murmur-cache-convs-${currentUser.id}`, JSON.stringify(mapped));
+      } catch {}
     } catch (err) {
       console.error("[ChatContext] loadConversations:", err.message);
     } finally {
       setConversationsLoading(false);
     }
-  }, [currentUser?.id]);
+  }, [currentUser?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     loadConversations();
@@ -216,17 +235,21 @@ export const ChatProvider = ({ children, initialUser }) => {
   // ── Load friends & requests from API ──────────────────────────────────────────
   const loadFriends = useCallback(async () => {
     if (!currentUser?.id) return;
-    setFriendsLoading(true);
+    if (friends.length === 0) setFriendsLoading(true);
     try {
       const [friendsData, receivedData, sentData] = await Promise.all([
         api.get("/friends"),
         api.get("/friends/requests/received"),
         api.get("/friends/requests/sent")
       ]);
+      const apiFriends  = friendsData.friends || [];
       const apiRequests = receivedData.requests || [];
       const apiSent     = sentData.requests || [];
 
-      setFriends(friendsData.friends || []);
+      setFriends(apiFriends);
+      try {
+        localStorage.setItem(`murmur-cache-friends-${currentUser.id}`, JSON.stringify(apiFriends));
+      } catch {}
       // Merge: keep any socket-added entries the API might not yet know about
       setFriendRequests((prev) => {
         const ids = new Set(apiRequests.map((r) => r.id));
@@ -585,9 +608,14 @@ export const ChatProvider = ({ children, initialUser }) => {
   }, []);
 
   // ── selectConversation ────────────────────────────────────────────────────────
+  const messagesRef = useRef(messages);
+  useEffect(() => { messagesRef.current = messages; }, [messages]);
+
   const selectConversation = useCallback(async (id) => {
     setActiveConversationId(id);
     setActiveConvId(id); // keep shared module in sync
+    if (!id) return;
+
     setConversations((prev) =>
       prev.map((c) => (c.id === id ? { ...c, unreadCount: 0 } : c))
     );
@@ -602,11 +630,11 @@ export const ChatProvider = ({ children, initialUser }) => {
       if (getNotifSettings().readReceipts) {
         socket?.emit("mark_message_seen", { conversationId: id });
       }
-      if (!messages[id]) {
+      if (!messagesRef.current[id]) {
         await loadMessages(id);
       }
     }
-  }, [socket, messages, loadMessages]);
+  }, [socket, loadMessages]);
 
   // ── sendMessage ───────────────────────────────────────────────────────────────
   const sendMessage = useCallback((conversationId, content) => {
@@ -823,10 +851,10 @@ export const ChatProvider = ({ children, initialUser }) => {
           return exists ? prev : [mapped, ...prev];
         });
         await selectConversation(mapped.id);
-        return;
+        return mapped.id;
       } catch (err) {
         console.error("[ChatContext] startChatWithUser API:", err.message);
-        return;
+        return null;
       }
     }
 
@@ -834,6 +862,7 @@ export const ChatProvider = ({ children, initialUser }) => {
     const existing = conversations.find((c) => c.participantId === user.id);
     if (existing) {
       selectConversation(existing.id);
+      return existing.id;
     } else {
       const newConvId = `conv_${Date.now()}`;
       const timeNow = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
@@ -864,6 +893,7 @@ export const ChatProvider = ({ children, initialUser }) => {
         ]
       }));
       setActiveConversationId(newConvId);
+      return newConvId;
     }
   }, [conversations, currentUser?.id, selectConversation]);
 
@@ -942,7 +972,7 @@ export const ChatProvider = ({ children, initialUser }) => {
   };
 
   const resetChatCustomization = () => {
-    setChatCustomization({ bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" });
+    setChatCustomization({ bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" });
   };
 
   // ── Live location ─────────────────────────────────────────────────────────────

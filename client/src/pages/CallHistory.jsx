@@ -2,8 +2,9 @@
 import React, { useEffect, useState, useCallback, useMemo } from "react";
 import {
   Phone, Video, PhoneMissed, PhoneIncoming, PhoneOutgoing,
-  RefreshCw, Loader2, PhoneCall, Search, X
+  RefreshCw, Loader2, PhoneCall, Search, X, ArrowLeft
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import Avatar from "../components/Avatar";
 import { useChat } from "../context/ChatContext";
 import { useCall } from "../context/CallContext";
@@ -101,12 +102,12 @@ const CallRow = ({ call, myId, onCallback, activeCall }) => {
         <p className="text-[11px] text-light-muted dark:text-dark-muted mt-0.5">{dateLabel}</p>
       </div>
 
-      {/* Callback button */}
+      {/* Callback button — visible on mobile touch, hover-revealed on desktop */}
       <button
         onClick={() => onCallback(call)}
         disabled={!!activeCall}
         title={`Call back (${isVideo ? "video" : "voice"})`}
-        className="p-2.5 rounded-xl opacity-0 group-hover:opacity-100 text-primary hover:bg-primary/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0"
+        className="min-w-[40px] min-h-[40px] flex items-center justify-center rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 text-[#0095F6] hover:bg-[#0095F6]/10 transition-all disabled:opacity-30 disabled:cursor-not-allowed flex-shrink-0"
       >
         {isVideo
           ? <Video className="w-4 h-4" />
@@ -127,6 +128,7 @@ const CallHistory = () => {
 
   const { currentUser, startChatWithUser } = useChat();
   const { startCall, activeCall }          = useCall();
+  const navigate = useNavigate();
 
   const loadCalls = useCallback(async (before) => {
     setLoading(true);
@@ -190,11 +192,24 @@ const CallHistory = () => {
   }
 
   return (
-    <div className="max-w-lg mx-auto px-4 pt-6 pb-6 flex flex-col gap-4">
+    <div
+      className="max-w-lg mx-auto px-4 pt-5 pb-6 flex flex-col gap-4"
+      style={{ paddingTop: "max(16px, env(safe-area-inset-top, 16px))" }}
+    >
 
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-light-main dark:text-dark-main">Call History</h2>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate(-1)}
+            className="md:hidden min-w-[38px] min-h-[38px] flex items-center justify-center rounded-full bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626]"
+            aria-label="Back"
+          >
+            <ArrowLeft className="w-4 h-4" />
+          </button>
+          <h2 className="text-lg font-bold text-light-main dark:text-dark-main">Call History</h2>
+        </div>
         <span className="text-xs text-light-muted dark:text-dark-muted">
           {filtered.length} {filtered.length === 1 ? "call" : "calls"}
         </span>

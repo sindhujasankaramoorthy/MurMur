@@ -1,5 +1,6 @@
 // client/src/components/LocationShareModal.jsx
 import React, { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { MapContainer, TileLayer, Marker, useMap } from "react-leaflet";
 import L from "leaflet";
 import { X, MapPin, Search, Navigation, Clock, Loader2, AlertCircle } from "lucide-react";
@@ -134,9 +135,12 @@ const LocationShareModal = ({ conversationId, onClose }) => {
     onClose();
   };
 
-  return (
-    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="w-full sm:max-w-md bg-light-surface dark:bg-dark-sidebar rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]">
+  return createPortal(
+    <div className="fixed inset-0 z-[200] flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm" onClick={onClose}>
+      <div
+        className="w-full sm:max-w-md bg-light-surface dark:bg-[#1C1C1E] border-t sm:border border-light-border dark:border-[#262626] rounded-t-3xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh]"
+        onClick={(e) => e.stopPropagation()}
+      >
 
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-light-border dark:border-dark-border flex-shrink-0">
@@ -308,7 +312,8 @@ const LocationShareModal = ({ conversationId, onClose }) => {
         </div>
 
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -1,9 +1,7 @@
 ﻿// client/src/pages/Login.jsx
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Mail,
-  Lock,
   Eye,
   EyeOff,
   AlertCircle,
@@ -13,6 +11,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
+import { warmUpBackend } from "../api/client";
 
 const Login = () => {
   const { login, oauthError } = useAuth();
@@ -22,17 +21,32 @@ const Login = () => {
 
   const remembered = localStorage.getItem("murmur-remembered-identifier") || "";
 
-  const [identifier, setIdentifier]   = useState(remembered);
-  const [password, setPassword]       = useState("");
+  const [identifier, setIdentifier]     = useState(remembered);
+  const [password, setPassword]         = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe]   = useState(true);
-  const [isLoading, setIsLoading]     = useState(false);
+  const [rememberMe, setRememberMe]     = useState(true);
+  const [isLoading, setIsLoading]       = useState(false);
+  const [slowNotice, setSlowNotice]     = useState(false);
   const [errorMessage, setErrorMessage] = useState(
     !oauthError ? ""
       : oauthError === "email_exists"
         ? "This Google email isn't verified, so it can't be linked to your existing account. Sign in with your email and password."
         : "Google sign-in failed. Please try again."
   );
+
+  // Wake up sleeping backend immediately when Login screen renders
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
+
+  useEffect(() => {
+    if (!isLoading) {
+      setSlowNotice(false);
+      return;
+    }
+    const timer = setTimeout(() => setSlowNotice(true), 2500);
+    return () => clearTimeout(timer);
+  }, [isLoading]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -46,160 +60,168 @@ const Login = () => {
     setIsLoading(false);
 
     if (result.success) {
-      navigate(result.user?.onboardingCompleted ? "/dashboard" : "/onboarding");
+      navigate(result.user?.onboardingCompleted ? "/dashboard" : "/onboarding", { replace: true });
     } else {
       setErrorMessage(result.error || "Login failed. Please check your credentials.");
     }
   };
 
   return (
-    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-light-bg dark:bg-dark-bg transition-colors duration-300 relative">
+    <div
+      className="min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 bg-light-bg dark:bg-black text-light-main dark:text-white transition-colors duration-200 relative overflow-y-auto"
+      style={{
+        paddingTop: "max(16px, env(safe-area-inset-top, 16px))",
+        paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))"
+      }}
+    >
       {/* Theme toggle */}
-      <div className="absolute top-5 right-5 z-20">
+      <div className="absolute top-4 right-4 z-20" style={{ top: "max(16px, env(safe-area-inset-top, 16px))" }}>
         <button
+          type="button"
           onClick={toggleTheme}
-          className="p-2.5 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft text-light-muted dark:text-dark-muted hover:text-primary transition-all"
+          className="min-w-[40px] min-h-[40px] p-2.5 rounded-full bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626] text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white transition-colors"
           title={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
+          aria-label={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
         >
-          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-primary" />}
+          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0095F6]" />}
         </button>
       </div>
 
-      {/* Card */}
-      <div className="w-full max-w-sm bg-light-surface dark:bg-dark-surface rounded-3xl p-8 shadow-soft-lg border border-light-border dark:border-dark-border relative z-10">
-
-        {/* Logo + heading */}
-        <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-20 h-20 rounded-full overflow-hidden mb-5 shadow-soft ring-4 ring-primary/10">
-            <img src="/favicon.png" alt="MurMur" className="w-full h-full object-cover" />
-          </div>
-          <h1 className="text-2xl font-extrabold text-light-main dark:text-dark-main leading-snug">
-            Hi! It's great to have<br />you here.
-          </h1>
-          <p className="text-sm text-light-muted dark:text-dark-muted mt-2">
-            Enter your details below to access the platform.
-          </p>
-        </div>
-
-        {/* Deleted banner */}
-        {wasDeleted && (
-          <div className="mb-4 p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-600 dark:text-emerald-400 text-xs font-semibold flex items-center gap-2">
-            <UserCheck className="w-4 h-4 flex-shrink-0" />
-            Your account has been permanently deleted.
-          </div>
-        )}
-
-        {/* Error */}
-        {errorMessage && (
-          <div className="mb-4 p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
-            {errorMessage}
-          </div>
-        )}
-
-        {/* Form */}
-        <form onSubmit={handleLogin} className="space-y-4">
-          {/* Email */}
-          <div>
-            <label className="block text-sm font-semibold text-light-main dark:text-dark-main mb-1.5">
-              Email
-            </label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-light-muted dark:text-dark-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="text"
-                value={identifier}
-                onChange={(e) => { setIdentifier(e.target.value); if (errorMessage) setErrorMessage(""); }}
-                placeholder="Enter your email"
-                required
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-light-bg dark:bg-dark-sidebar border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main placeholder:text-light-muted dark:placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
-              />
+      {/* Instagram two-card auth stack */}
+      <div className="w-full max-w-[350px] space-y-3 relative z-10 my-auto">
+        {/* Main Login Card */}
+        <div className="bg-light-surface dark:bg-black sm:dark:bg-[#000000] sm:border border-light-border dark:border-[#262626] rounded-xl px-7 py-9">
+          {/* Wordmark + App badge */}
+          <div className="flex flex-col items-center text-center mb-7">
+            <div className="w-16 h-16 rounded-full p-[2.5px] insta-gradient mb-3 shadow-soft">
+              <div className="w-full h-full rounded-full p-[2px] bg-light-surface dark:bg-black overflow-hidden">
+                <img src="/favicon.png" alt="MurMur" className="w-full h-full rounded-full object-cover bg-black" />
+              </div>
             </div>
+            <h1 className="font-wordmark text-[44px] leading-none text-light-main dark:text-white tracking-wide">
+              MurMur
+            </h1>
+            <p className="text-xs text-light-muted dark:text-[#A8A8A8] mt-2">
+              Your people. Your conversations.
+            </p>
           </div>
 
-          {/* Password */}
-          <div>
-            <label className="block text-sm font-semibold text-light-main dark:text-dark-main mb-1.5">
-              Password
-            </label>
+          {wasDeleted && (
+            <div className="mb-4 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-500 text-xs font-medium flex items-center gap-2">
+              <UserCheck className="w-4 h-4 flex-shrink-0" />
+              Your account has been permanently deleted.
+            </div>
+          )}
+
+          {errorMessage && (
+            <div className="mb-4 p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[#FF3040] text-xs font-medium flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 flex-shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-2.5">
+            <input
+              type="text"
+              value={identifier}
+              onChange={(e) => { setIdentifier(e.target.value); if (errorMessage) setErrorMessage(""); }}
+              placeholder="Username or email"
+              autoComplete="username"
+              required
+              className="w-full px-3.5 py-2.5 rounded-md bg-light-bg dark:bg-[#121212] border border-light-border dark:border-[#363636] text-base md:text-xs text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] focus:outline-none focus:border-neutral-400 dark:focus:border-[#666666] transition-colors"
+            />
+
             <div className="relative">
-              <Lock className="w-4 h-4 text-light-muted dark:text-dark-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type={showPassword ? "text" : "password"}
                 value={password}
                 onChange={(e) => { setPassword(e.target.value); if (errorMessage) setErrorMessage(""); }}
-                placeholder="••••••••"
+                placeholder="Password"
+                autoComplete="current-password"
                 required
-                className="w-full pl-10 pr-10 py-3 rounded-xl bg-light-bg dark:bg-dark-sidebar border border-light-border dark:border-dark-border text-sm text-light-main dark:text-dark-main placeholder:text-light-muted dark:placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary transition-all"
+                className="w-full px-3.5 pr-12 py-2.5 rounded-md bg-light-bg dark:bg-[#121212] border border-light-border dark:border-[#363636] text-base md:text-xs text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] focus:outline-none focus:border-neutral-400 dark:focus:border-[#666666] transition-colors"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-light-muted hover:text-primary transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
+              {password.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-light-main dark:text-white hover:opacity-70 px-1 py-1"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
+              )}
             </div>
-            {/* Forgot password below input, right-aligned */}
-            <div className="flex justify-between items-center mt-2">
+
+            <div className="flex items-center justify-between pt-1 pb-1">
               <label className="flex items-center gap-2 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="w-3.5 h-3.5 rounded border-light-border dark:border-dark-border text-primary focus:ring-primary cursor-pointer"
+                  className="w-3.5 h-3.5 rounded accent-[#0095F6] cursor-pointer"
                 />
-                <span className="text-xs text-light-muted dark:text-dark-muted">Remember me</span>
+                <span className="text-xs text-light-muted dark:text-[#A8A8A8]">Keep me signed in</span>
               </label>
-              <Link to="/forgot-password" className="text-xs font-semibold text-primary hover:underline">
-                Oops... I forgot my password
-              </Link>
             </div>
+
+            <button
+              type="submit"
+              disabled={isLoading}
+              className="w-full py-2.5 rounded-lg bg-[#0095F6] hover:bg-[#1877F2] disabled:opacity-60 text-white text-sm font-semibold transition-all active:scale-[0.99] flex items-center justify-center gap-2"
+            >
+              {isLoading ? (
+                <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                "Log in"
+              )}
+            </button>
+
+            {slowNotice && (
+              <p className="text-[11px] text-center text-light-muted dark:text-[#A8A8A8] animate-pulse pt-1">
+                Waking up server &amp; signing you in…
+              </p>
+            )}
+          </form>
+
+          {/* OR divider */}
+          <div className="flex items-center gap-4 my-5">
+            <div className="flex-1 h-px bg-light-border dark:bg-[#262626]" />
+            <span className="text-[11px] text-light-muted dark:text-[#A8A8A8] font-semibold tracking-wider">OR</span>
+            <div className="flex-1 h-px bg-light-border dark:bg-[#262626]" />
           </div>
 
-          {/* Submit */}
-          <button
-            type="submit"
-            disabled={isLoading}
-            className="w-full py-3.5 rounded-xl bg-primary hover:bg-primary-hover text-white text-sm font-bold shadow-soft transition-all active:scale-[0.98] flex items-center justify-center mt-2"
+          {/* Google button */}
+          <a
+            href={`${import.meta.env.VITE_API_URL || "/api"}/auth/google`}
+            className="flex items-center justify-center gap-2.5 w-full py-2.5 rounded-lg border border-light-border dark:border-[#262626] bg-light-bg dark:bg-[#121212] hover:bg-black/5 dark:hover:bg-[#1C1C1E] text-sm font-semibold text-light-main dark:text-white transition-colors"
           >
-            {isLoading
-              ? <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-              : "Log In"
-            }
-          </button>
-        </form>
+            <svg width="17" height="17" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
+              <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+              <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+              <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+              <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+              <path fill="none" d="M0 0h48v48H0z"/>
+            </svg>
+            Continue with Google
+          </a>
 
-        {/* OR divider */}
-        <div className="flex items-center gap-3 mt-2">
-          <div className="flex-1 h-px bg-light-border dark:bg-dark-border" />
-          <span className="text-xs text-light-muted dark:text-dark-muted font-medium">OR</span>
-          <div className="flex-1 h-px bg-light-border dark:bg-dark-border" />
+          <div className="text-center mt-5">
+            <Link to="/forgot-password" className="text-xs text-[#0095F6] hover:underline">
+              Forgot password?
+            </Link>
+          </div>
         </div>
 
-        {/* Google button */}
-        <a
-          href={`${import.meta.env.VITE_API_URL || "/api"}/auth/google`}
-          className="flex items-center justify-center gap-3 w-full py-3 rounded-xl border border-light-border dark:border-dark-border bg-light-surface dark:bg-dark-surface hover:bg-light-bg dark:hover:bg-dark-bg text-sm font-semibold text-light-main dark:text-dark-main transition-colors shadow-soft"
-        >
-          {/* Official Google "G" logo */}
-          <svg width="18" height="18" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-            <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
-            <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
-            <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
-            <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
-            <path fill="none" d="M0 0h48v48H0z"/>
-          </svg>
-          Continue with Google
-        </a>
-
-        {/* Footer */}
-        <p className="text-center text-sm text-light-muted dark:text-dark-muted mt-2">
-          Don't have an account yet?{" "}
-          <Link to="/register" className="font-bold text-primary hover:underline">
-            Create one!
-          </Link>
-        </p>
+        {/* Bottom Sign-Up Box (classic Instagram layout) */}
+        <div className="bg-light-surface dark:bg-black sm:border border-light-border dark:border-[#262626] rounded-xl py-5 px-6 text-center">
+          <p className="text-sm text-light-main dark:text-[#F5F5F5]">
+            Don&apos;t have an account?{" "}
+            <Link to="/register" className="font-semibold text-[#0095F6] hover:underline">
+              Sign up
+            </Link>
+          </p>
+        </div>
       </div>
     </div>
   );
