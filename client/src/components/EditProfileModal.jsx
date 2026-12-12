@@ -98,11 +98,8 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
   };
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto" onClick={onClose}>
-      <div
-        className="bg-light-surface dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-7 border-t sm:border border-light-border dark:border-[#262626] shadow-soft-lg space-y-5 animate-in fade-in zoom-in-95 duration-150 max-h-[92dvh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[80] flex items-center justify-center p-4 overflow-y-auto" onClick={onClose}>
+      <div className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 sm:p-8 border border-light-border dark:border-dark-border shadow-soft-lg space-y-6 animate-in fade-in zoom-in-95 duration-150 my-8" onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-light-border/80 dark:border-dark-border/80">
           <div className="flex items-center gap-2.5">
@@ -346,7 +343,7 @@ const EditProfileModal = ({ isOpen, onClose, currentUser, onSave }) => {
             </button>
             <button
               type="submit"
-              className="px-6 py-2 rounded-lg bg-[#0095F6] hover:bg-[#1877F2] text-white text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5"
+              className="px-6 py-2.5 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-all transform active:scale-95 flex items-center gap-1.5"
             >
               <Check className="w-4 h-4 stroke-[3]" />
               <span>Save Changes</span>

@@ -23,13 +23,10 @@ import IncomingCallModal from "./components/IncomingCallModal";
 import ActiveCallScreen from "./components/ActiveCallScreen";
 import PWAPrompt from "./components/PWAPrompt";
 
-// Spinner shown only when verifying an uncached token (e.g. fresh Google OAuth)
+// Spinner shown while verifying uncached token
 const AuthSpinner = () => (
-  <div className="flex flex-col gap-4 h-[100dvh] w-screen items-center justify-center bg-light-bg dark:bg-black">
-    <span className="font-wordmark text-4xl text-light-main dark:text-white tracking-wide">
-      MurMur
-    </span>
-    <span className="w-7 h-7 border-[3px] border-[#0095F6] border-t-transparent rounded-full animate-spin" />
+  <div className="flex h-[100dvh] w-screen items-center justify-center bg-light-bg dark:bg-dark-bg">
+    <span className="w-9 h-9 border-4 border-primary border-t-transparent rounded-full animate-spin" />
   </div>
 );
 

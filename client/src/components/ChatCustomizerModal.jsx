@@ -1,12 +1,13 @@
 // client/src/components/ChatCustomizerModal.jsx
 import React, { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, RotateCcw, Sparkles, X } from "lucide-react";
+import { Check, RotateCcw, Sparkles, Image as ImageIcon, X } from "lucide-react";
 import { useChat, PRESET_BUBBLE_COLORS, PRESET_WALLPAPERS } from "../context/ChatContext";
 
 export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
   const { chatCustomization, updateChatCustomization, resetChatCustomization } = useChat();
 
+  // Local draft state for live preview before saving / applying
   const [draftColor, setDraftColor] = useState(chatCustomization.bubbleColor);
   const [draftWallpaperId, setDraftWallpaperId] = useState(chatCustomization.wallpaperId);
   const [customUrl, setCustomUrl] = useState(chatCustomization.customWallpaperUrl || "");
@@ -30,25 +31,24 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
 
   const handleReset = () => {
     resetChatCustomization();
-    setDraftColor(PRESET_BUBBLE_COLORS[0].color);
+    setDraftColor("#50638F");
     setDraftWallpaperId("none");
     setCustomUrl("");
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       {isModal && (
-        <div className="flex items-center justify-between pb-3 border-b border-light-border dark:border-[#262626]">
+        <div className="flex items-center justify-between pb-3 border-b border-light-border dark:border-dark-border">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-5 h-5 text-[#E1306C]" />
-            <h3 className="text-base font-bold text-light-main dark:text-white">
-              Chat Theme
+            <Sparkles className="w-5 h-5 text-primary" />
+            <h3 className="text-base font-bold text-light-main dark:text-dark-main">
+              Chat Customization
             </h3>
           </div>
           <button
-            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white hover:bg-black/5 dark:hover:bg-[#262626]"
+            className="p-1 rounded-lg text-light-muted hover:text-light-main"
           >
             <X className="w-5 h-5" />
           </button>
@@ -57,11 +57,11 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
 
       {/* 1. Live Chat Preview */}
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-light-muted dark:text-[#A8A8A8] mb-2">
+        <label className="block text-xs font-bold uppercase tracking-wider text-light-muted dark:text-dark-muted mb-2">
           Live Preview
         </label>
         <div
-          className={`h-44 rounded-2xl p-4 flex flex-col justify-between border border-light-border dark:border-[#262626] overflow-hidden transition-all relative ${
+          className={`h-48 rounded-2xl p-4 flex flex-col justify-between border border-light-border dark:border-dark-border shadow-soft overflow-hidden transition-all relative ${
             customUrl ? "" : selectedWallpaperObj.bgClass
           }`}
           style={{
@@ -70,21 +70,26 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
             backgroundPosition: "center"
           }}
         >
+          {/* Overlay to ensure text readability */}
           <div className="absolute inset-0 bg-black/5 dark:bg-black/20 pointer-events-none" />
 
+          {/* Sample Received Message */}
           <div className="flex items-start gap-2 relative z-10 max-w-[80%]">
-            <div className="w-7 h-7 rounded-full bg-neutral-300 dark:bg-[#363636] flex-shrink-0" />
-            <div className="px-3 py-2 rounded-[20px] rounded-bl-md bg-[#EFEFEF] dark:bg-[#262626] text-light-main dark:text-white text-xs shadow-soft-sm">
-              <p>Hey! How does this theme look?</p>
+            <div className="w-7 h-7 rounded-full bg-slate-300 dark:bg-slate-700 flex-shrink-0" />
+            <div className="px-3 py-2 rounded-2xl rounded-bl-sm bg-[#EEEEF3] dark:bg-[#303648] text-[#292B35] dark:text-[#F5F5FA] text-xs shadow-soft-sm">
+              <p>Hey! How does this wallpaper and bubble tone look?</p>
+              <span className="text-[9px] text-light-muted dark:text-dark-muted block mt-0.5">10:45 AM</span>
             </div>
           </div>
 
+          {/* Sample Sent Message (with selected swatch) */}
           <div className="flex justify-end relative z-10">
             <div
-              className="px-3.5 py-2 rounded-[20px] rounded-br-md text-white text-xs shadow-soft-sm max-w-[80%]"
-              style={{ background: draftColor }}
+              className="px-3.5 py-2 rounded-2xl rounded-br-sm text-white text-xs shadow-soft-sm max-w-[80%]"
+              style={{ backgroundColor: draftColor }}
             >
-              <p>Loving this Instagram dark vibe ✨</p>
+              <p>Loving this color palette! It feels clean and modern ✨</p>
+              <span className="text-[9px] text-white/80 block mt-0.5 text-right">10:46 AM ✓✓</span>
             </div>
           </div>
         </div>
@@ -92,10 +97,10 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
 
       {/* 2. Circular Color Swatches */}
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-light-muted dark:text-[#A8A8A8] mb-2.5">
+        <label className="block text-xs font-bold uppercase tracking-wider text-light-muted dark:text-dark-muted mb-2.5">
           Sent Bubble Color
         </label>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-3">
           {PRESET_BUBBLE_COLORS.map((swatch) => {
             const isSelected = draftColor.toLowerCase() === swatch.color.toLowerCase();
             return (
@@ -104,9 +109,9 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
                 type="button"
                 onClick={() => setDraftColor(swatch.color)}
                 className={`w-9 h-9 rounded-full flex items-center justify-center transition-all transform hover:scale-110 relative shadow-soft-sm ${
-                  isSelected ? "ring-2 ring-offset-2 ring-[#0095F6] dark:ring-offset-[#121212] scale-105" : ""
+                  isSelected ? "ring-2 ring-offset-2 ring-primary dark:ring-offset-dark-surface scale-105" : ""
                 }`}
-                style={{ background: swatch.color }}
+                style={{ backgroundColor: swatch.color }}
                 title={swatch.name}
               >
                 {isSelected && <Check className="w-4 h-4 text-white stroke-[3]" />}
@@ -116,10 +121,10 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
         </div>
       </div>
 
-      {/* 3. Wallpaper Gallery (thumbnail + clean label below, never clipped) */}
+      {/* 3. Wallpaper Gallery */}
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-light-muted dark:text-[#A8A8A8] mb-2.5">
-          Background
+        <label className="block text-xs font-bold uppercase tracking-wider text-light-muted dark:text-dark-muted mb-2.5">
+          Wallpaper Gallery
         </label>
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
           {PRESET_WALLPAPERS.map((wp) => {
@@ -132,23 +137,23 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
                   setDraftWallpaperId(wp.id);
                   setCustomUrl("");
                 }}
-                className={`rounded-xl border p-1.5 flex flex-col items-center gap-1.5 transition-all ${
+                className={`h-16 rounded-xl border flex flex-col items-center justify-center p-1 relative transition-all group overflow-hidden ${
                   isSelected
-                    ? "border-[#0095F6] ring-1 ring-[#0095F6] bg-[#0095F6]/5"
-                    : "border-light-border dark:border-[#262626] hover:border-neutral-400 dark:hover:border-[#363636]"
+                    ? "border-primary ring-2 ring-primary/40 shadow-soft"
+                    : "border-light-border dark:border-dark-border hover:border-primary/50"
                 }`}
               >
                 <div
-                  className="w-full h-11 rounded-lg flex items-center justify-center border border-black/10 dark:border-white/10"
+                  className="w-full h-full rounded-lg flex items-center justify-center text-[10px] font-semibold text-light-main dark:text-dark-main"
                   style={{ background: wp.preview }}
                 >
                   {isSelected && (
-                    <div className="w-5 h-5 rounded-full bg-[#0095F6] text-white flex items-center justify-center shadow">
+                    <div className="w-5 h-5 rounded-full bg-primary text-white flex items-center justify-center shadow-soft">
                       <Check className="w-3 h-3 stroke-[3]" />
                     </div>
                   )}
                 </div>
-                <span className="text-[10px] font-medium text-light-muted dark:text-[#A8A8A8] truncate w-full text-center">
+                <span className="text-[10px] font-medium text-light-muted dark:text-dark-muted truncate mt-1">
                   {wp.name}
                 </span>
               </button>
@@ -157,10 +162,10 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
         </div>
       </div>
 
-      {/* 4. Custom Photo URL */}
+      {/* 4. Choose Custom Photo / URL */}
       <div>
-        <label className="block text-[11px] font-bold uppercase tracking-wider text-light-muted dark:text-[#A8A8A8] mb-1.5">
-          Custom Background URL
+        <label className="block text-xs font-bold uppercase tracking-wider text-light-muted dark:text-dark-muted mb-1.5">
+          Custom Photo Wallpaper (URL)
         </label>
         <div className="flex gap-2">
           <input
@@ -168,13 +173,12 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
             value={customUrl}
             onChange={(e) => setCustomUrl(e.target.value)}
             placeholder="https://images.unsplash.com/photo-..."
-            className="flex-1 py-2 px-3 rounded-xl bg-light-bg dark:bg-[#121212] border border-light-border dark:border-[#363636] text-base md:text-xs text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#0095F6]"
+            className="flex-1 py-2 px-3 rounded-xl bg-light-bg dark:bg-dark-bg border border-light-border/60 dark:border-dark-border/60 text-xs text-light-main dark:text-dark-main placeholder:text-light-muted focus:outline-none focus:ring-2 focus:ring-primary/40"
           />
           {customUrl && (
             <button
-              type="button"
               onClick={() => setCustomUrl("")}
-              className="px-2.5 py-1 text-xs text-light-muted hover:text-[#FF3040] font-semibold"
+              className="px-2.5 py-1 text-xs text-light-muted hover:text-rose-500 font-semibold"
             >
               Clear
             </button>
@@ -182,26 +186,26 @@ export const ChatCustomizerView = ({ isModal = false, onClose = () => {} }) => {
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="flex items-center justify-between pt-3 border-t border-light-border/60 dark:border-[#262626]">
+      {/* Action Buttons: Reset & Apply */}
+      <div className="flex items-center justify-between pt-2 border-t border-light-border/60 dark:border-dark-border/60">
         <button
           type="button"
           onClick={handleReset}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white hover:bg-black/5 dark:hover:bg-[#262626] transition-colors"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-bg dark:hover:bg-dark-bg transition-colors"
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          <span>Reset</span>
+          <span>Reset to Default</span>
         </button>
 
         <button
           type="button"
           onClick={handleApply}
-          className="px-5 py-2 rounded-lg bg-[#0095F6] hover:bg-[#1877F2] text-white text-xs font-semibold transition-all active:scale-95 flex items-center gap-1.5"
+          className="px-5 py-2 rounded-xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-all transform active:scale-95 flex items-center gap-1.5"
         >
           {savedSuccess ? (
             <>
               <Check className="w-3.5 h-3.5 stroke-[3]" />
-              <span>Applied</span>
+              <span>Applied!</span>
             </>
           ) : (
             <span>Apply Theme</span>
@@ -216,14 +220,8 @@ export const ChatCustomizerModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return createPortal(
-    <div
-      className="fixed inset-0 bg-black/75 backdrop-blur-sm z-[80] flex items-end sm:items-center justify-center p-0 sm:p-4"
-      onClick={onClose}
-    >
-      <div
-        className="bg-light-surface dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl max-w-lg w-full p-5 sm:p-6 border-t sm:border border-light-border dark:border-[#262626] shadow-soft-lg animate-in fade-in zoom-in-95 duration-150 max-h-[90dvh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-[80] flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-light-surface dark:bg-dark-surface rounded-3xl max-w-lg w-full p-6 border border-light-border dark:border-dark-border shadow-soft-lg animate-in fade-in zoom-in-95 duration-150 max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
         <ChatCustomizerView isModal={true} onClose={onClose} />
       </div>
     </div>,

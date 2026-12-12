@@ -140,11 +140,8 @@ const DeleteAccountModal = ({ onClose, onDeleted }) => {
 
   // ── Render ────────────────────────────────────────────────────────────────────
   return (
-    <div className="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => step !== STEPS.DELETING && onClose()}>
-      <div
-        className="w-full max-w-sm bg-light-surface dark:bg-[#1C1C1E] rounded-t-3xl sm:rounded-2xl border-t sm:border border-light-border dark:border-[#262626] shadow-soft-lg overflow-hidden max-h-[92dvh] overflow-y-auto"
-        onClick={(e) => e.stopPropagation()}
-      >
+    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-light-surface dark:bg-dark-surface rounded-3xl border border-light-border dark:border-dark-border shadow-soft-lg overflow-hidden">
 
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-6 pb-4 border-b border-light-border/60 dark:border-dark-border/60">

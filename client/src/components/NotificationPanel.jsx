@@ -1,6 +1,6 @@
 // client/src/components/NotificationPanel.jsx
 import React, { useEffect, useRef } from "react";
-import { X, Bell, CheckCheck, MessageCircle, UserPlus, Users, Trash2 } from "lucide-react";
+import { X, Bell, Check, CheckCheck, MessageSquare, UserPlus, Users, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useNotifications } from "../context/NotificationContext";
 import Avatar from "./Avatar";
@@ -16,16 +16,17 @@ const timeAgo = (dateStr) => {
 };
 
 const TYPE_ICON = {
-  new_message:    MessageCircle,
+  new_message:    MessageSquare,
   friend_request: UserPlus,
   friend_accepted: Users
 };
 
-const NotificationPanel = ({ onClose, mobileOverlay = false }) => {
+const NotificationPanel = ({ onClose }) => {
   const { notifications, unreadCount, markOneRead, markAllRead, deleteNotification } = useNotifications();
   const navigate = useNavigate();
   const panelRef = useRef(null);
 
+  // Close on outside click
   useEffect(() => {
     const handler = (e) => {
       if (panelRef.current && !panelRef.current.contains(e.target)) onClose();
@@ -51,18 +52,15 @@ const NotificationPanel = ({ onClose, mobileOverlay = false }) => {
   return (
     <div
       ref={panelRef}
-      className={
-        mobileOverlay
-          ? "fixed inset-x-3 top-16 z-50 max-h-[70dvh] flex flex-col rounded-2xl bg-light-surface dark:bg-[#1C1C1E] border border-light-border dark:border-[#262626] shadow-soft-lg animate-in fade-in slide-in-from-top-2 duration-150"
-          : "absolute left-full top-0 ml-2 z-50 w-80 max-h-[480px] flex flex-col rounded-2xl bg-light-surface dark:bg-[#1C1C1E] border border-light-border dark:border-[#262626] shadow-soft-lg animate-in fade-in slide-in-from-left-2 duration-150"
-      }
+      className="absolute left-full top-0 ml-2 z-50 w-80 max-h-[480px] flex flex-col rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft-lg animate-in fade-in slide-in-from-left-2 duration-200"
     >
-      <div className="flex items-center justify-between px-4 py-3 border-b border-light-border/60 dark:border-[#262626] flex-shrink-0">
+      {/* Header */}
+      <div className="flex items-center justify-between px-4 py-3 border-b border-light-border/60 dark:border-dark-border/60 flex-shrink-0">
         <div className="flex items-center gap-2">
-          <Bell className="w-4 h-4 text-[#0095F6]" />
-          <span className="text-sm font-bold text-light-main dark:text-white">Notifications</span>
+          <Bell className="w-4 h-4 text-primary" />
+          <span className="text-sm font-bold text-light-main dark:text-dark-main">Notifications</span>
           {unreadCount > 0 && (
-            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-[#FF3040] text-white">
+            <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-primary text-white">
               {unreadCount}
             </span>
           )}
@@ -70,27 +68,26 @@ const NotificationPanel = ({ onClose, mobileOverlay = false }) => {
         <div className="flex items-center gap-1">
           {unreadCount > 0 && (
             <button
-              type="button"
               onClick={markAllRead}
-              className="p-1.5 rounded-lg text-light-muted hover:text-[#0095F6] transition-colors"
+              className="p-1.5 rounded-lg text-light-muted hover:text-primary transition-colors"
               title="Mark all as read"
             >
               <CheckCheck className="w-4 h-4" />
             </button>
           )}
           <button
-            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-light-muted hover:text-light-main dark:hover:text-white transition-colors"
+            className="p-1.5 rounded-lg text-light-muted hover:text-light-main dark:hover:text-dark-main transition-colors"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
       </div>
 
+      {/* List */}
       <div className="overflow-y-auto flex-1">
         {notifications.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-12 gap-3 text-light-muted dark:text-[#A8A8A8]">
+          <div className="flex flex-col items-center justify-center py-12 gap-3 text-light-muted dark:text-dark-muted">
             <Bell className="w-8 h-8 opacity-30" />
             <p className="text-xs font-medium">No notifications yet</p>
           </div>
@@ -100,8 +97,8 @@ const NotificationPanel = ({ onClose, mobileOverlay = false }) => {
             return (
               <div
                 key={notif._id}
-                className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-black/5 dark:hover:bg-[#262626] ${
-                  !notif.isRead ? "bg-[#0095F6]/5" : ""
+                className={`group flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors hover:bg-light-bg dark:hover:bg-dark-bg ${
+                  !notif.isRead ? "bg-primary/5 dark:bg-primary/10" : ""
                 }`}
                 onClick={() => handleClick(notif)}
               >
@@ -111,31 +108,30 @@ const NotificationPanel = ({ onClose, mobileOverlay = false }) => {
                     alt={notif.sender?.displayName}
                     size={36}
                   />
-                  <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-[#0095F6] flex items-center justify-center">
+                  <div className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full bg-primary flex items-center justify-center">
                     <Icon className="w-2.5 h-2.5 text-white" />
                   </div>
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <p className={`text-xs leading-relaxed ${!notif.isRead ? "font-semibold text-light-main dark:text-white" : "text-light-muted dark:text-[#A8A8A8]"}`}>
+                  <p className={`text-xs leading-relaxed ${!notif.isRead ? "font-semibold text-light-main dark:text-dark-main" : "text-light-muted dark:text-dark-muted"}`}>
                     {notif.message}
                   </p>
-                  <p className="text-[10px] text-light-muted dark:text-[#8E8E8E] mt-0.5">
+                  <p className="text-[10px] text-light-muted dark:text-dark-muted mt-0.5">
                     {timeAgo(notif.createdAt)}
                   </p>
                 </div>
 
-                <div className="flex items-center gap-1 flex-shrink-0">
+                <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity flex-shrink-0">
                   {!notif.isRead && (
-                    <span className="w-2 h-2 rounded-full bg-[#0095F6]" />
+                    <span className="w-2 h-2 rounded-full bg-primary" />
                   )}
                   <button
-                    type="button"
                     onClick={(e) => { e.stopPropagation(); deleteNotification(notif._id); }}
-                    className="p-1 rounded-lg text-light-muted hover:text-[#FF3040] transition-colors"
+                    className="p-1 rounded-lg text-light-muted hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/30 transition-colors"
                     title="Delete"
                   >
-                    <Trash2 className="w-3.5 h-3.5" />
+                    <Trash2 className="w-3 h-3" />
                   </button>
                 </div>
               </div>

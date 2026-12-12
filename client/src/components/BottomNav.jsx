@@ -1,12 +1,11 @@
 // client/src/components/BottomNav.jsx
 import React from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { MessageCircle, Search, Users, Heart } from "lucide-react";
+import { MessageSquare, Users, Compass, UserPlus, User } from "lucide-react";
 import { useChat } from "../context/ChatContext";
-import Avatar from "./Avatar";
 
 const BottomNav = () => {
-  const { friendRequests, conversations, currentUser } = useChat();
+  const { friendRequests, conversations } = useChat();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -17,49 +16,25 @@ const BottomNav = () => {
     location.pathname === "/dashboard" || location.pathname.startsWith("/dashboard/chat");
 
   const tabs = [
-    {
-      to: "/dashboard",
-      active: isChatsActive,
-      icon: MessageCircle,
-      label: "Messages",
-      badge: totalUnread,
-    },
-    {
-      to: "/dashboard/discover",
-      active: location.pathname === "/dashboard/discover",
-      icon: Search,
-      label: "Discover",
-      badge: 0,
-    },
-    {
-      to: "/dashboard/friends",
-      active: location.pathname === "/dashboard/friends",
-      icon: Users,
-      label: "Friends",
-      badge: 0,
-    },
-    {
-      to: "/dashboard/requests",
-      active: location.pathname === "/dashboard/requests",
-      icon: Heart,
-      label: "Activity",
-      badge: pendingRequests,
-    },
+    { to: "/dashboard",          active: isChatsActive,                                        icon: MessageSquare, label: "Chats",    badge: totalUnread     },
+    { to: "/dashboard/friends",  active: location.pathname === "/dashboard/friends",           icon: Users,         label: "Friends",  badge: 0               },
+    { to: "/dashboard/discover", active: location.pathname === "/dashboard/discover",          icon: Compass,       label: "Discover", badge: 0               },
+    { to: "/dashboard/requests", active: location.pathname === "/dashboard/requests",          icon: UserPlus,      label: "Requests", badge: pendingRequests },
     {
       to: "/dashboard/profile",
       active:
         location.pathname === "/dashboard/profile" ||
         location.pathname === "/dashboard/settings" ||
         location.pathname === "/dashboard/calls",
-      isProfile: true,
+      icon: User,
       label: "Profile",
-      badge: 0,
+      badge: 0
     },
   ];
 
   const handleTabPress = (to, isActive) => {
     if (isActive && location.pathname === to) return;
-    // Keep /dashboard as the root entry in history so Back from sub-tabs returns to Chats inbox
+    // Keep /dashboard as root history entry so Back from sub-tabs returns to Chats
     const shouldReplace = to !== "/dashboard" && location.pathname !== "/dashboard";
     navigate(to, { replace: shouldReplace });
   };
@@ -67,53 +42,35 @@ const BottomNav = () => {
   return (
     <nav
       aria-label="Primary navigation"
-      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-light-surface/95 dark:bg-black/95 backdrop-blur-md border-t border-light-border dark:border-[#262626] flex items-stretch"
-      style={{
-        height: "calc(54px + env(safe-area-inset-bottom, 0px))",
-        paddingBottom: "env(safe-area-inset-bottom, 0px)"
-      }}
+      className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-light-surface/95 dark:bg-dark-sidebar/95 backdrop-blur-md border-t border-light-border dark:border-dark-border flex items-stretch"
+      style={{ height: "calc(60px + env(safe-area-inset-bottom, 0px))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
+        const isActive = tab.active;
         return (
           <button
             key={tab.to}
             type="button"
-            onClick={() => handleTabPress(tab.to, tab.active)}
             aria-label={tab.label}
-            aria-current={tab.active ? "page" : undefined}
-            className={`flex-1 min-w-[44px] min-h-[44px] flex items-center justify-center relative transition-transform active:scale-90 ${
-              tab.active
-                ? "text-light-main dark:text-white"
-                : "text-light-muted dark:text-[#A8A8A8]"
+            onClick={() => handleTabPress(tab.to, isActive)}
+            className={`flex-1 flex flex-col items-center justify-center gap-0.5 relative transition-all active:scale-90 ${
+              isActive
+                ? "text-primary dark:text-secondary"
+                : "text-light-muted dark:text-dark-muted"
             }`}
           >
-            {tab.isProfile ? (
-              <div
-                className={`rounded-full p-[1.5px] transition-all ${
-                  tab.active ? "ring-2 ring-light-main dark:ring-white" : ""
-                }`}
-              >
-                <Avatar
-                  src={currentUser?.avatar}
-                  alt={currentUser?.displayName || "Profile"}
-                  size={26}
-                />
-              </div>
-            ) : (
-              <span className="relative flex items-center justify-center">
-                <Icon
-                  className="w-6 h-6"
-                  strokeWidth={tab.active ? 2.4 : 1.8}
-                  fill={tab.active && tab.to === "/dashboard/requests" ? "currentColor" : "none"}
-                />
-                {tab.badge > 0 && (
-                  <span className="absolute -top-1.5 -right-2 min-w-[17px] h-[17px] px-1 rounded-full bg-[#FF3040] text-white text-[10px] font-bold flex items-center justify-center leading-none border border-light-surface dark:border-black">
-                    {tab.badge > 99 ? "99+" : tab.badge}
-                  </span>
-                )}
-              </span>
-            )}
+            <span className={`relative p-1.5 rounded-xl transition-all ${isActive ? "bg-primary/12 dark:bg-secondary/12" : ""}`}>
+              <Icon className="w-5 h-5" strokeWidth={isActive ? 2.5 : 1.8} />
+              {tab.badge > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-primary text-white text-[9px] font-bold flex items-center justify-center leading-none">
+                  {tab.badge > 99 ? "99+" : tab.badge}
+                </span>
+              )}
+            </span>
+            <span className={`text-[9px] font-semibold tracking-wide ${isActive ? "text-primary dark:text-secondary" : ""}`}>
+              {tab.label}
+            </span>
           </button>
         );
       })}

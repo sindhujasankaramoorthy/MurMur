@@ -3,31 +3,22 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 
 export const PRESET_THEMES = [
   {
-    id: "insta",
-    name: "Instagram Classic",
-    primary: "#0095F6",
-    primaryHover: "#1877F2",
-    secondary: "#E1306C",
-    bgLight: "#FAFAFA",
+    id: "slate",
+    name: "Slate Blue (Default)",
+    primary: "#50638F",
+    primaryHover: "#42537A",
+    secondary: "#DCD5F7",
+    bgLight: "#F1F0F6",
     surfaceLight: "#FFFFFF",
     badge: "Default"
   },
   {
     id: "violet",
-    name: "Direct Violet",
-    primary: "#833AB4",
-    primaryHover: "#6D28D9",
-    secondary: "#C13584",
-    bgLight: "#FAF5FF",
-    surfaceLight: "#FFFFFF"
-  },
-  {
-    id: "rose",
-    name: "Insta Berry",
-    primary: "#E1306C",
-    primaryHover: "#C13584",
-    secondary: "#FD1D1D",
-    bgLight: "#FFF1F2",
+    name: "Midnight Violet",
+    primary: "#7657F6",
+    primaryHover: "#6444E3",
+    secondary: "#A78BFA",
+    bgLight: "#F7F6FC",
     surfaceLight: "#FFFFFF"
   },
   {
@@ -35,26 +26,35 @@ export const PRESET_THEMES = [
     name: "Fresh Mint",
     primary: "#10B981",
     primaryHover: "#059669",
-    secondary: "#34D399",
+    secondary: "#A7F3D0",
     bgLight: "#F0FDF4",
     surfaceLight: "#FFFFFF"
   },
   {
-    id: "amber",
-    name: "Sunset Gold",
-    primary: "#F56040",
-    primaryHover: "#E1306C",
-    secondary: "#FCAF45",
-    bgLight: "#FFFBEB",
+    id: "rose",
+    name: "Soft Rose",
+    primary: "#EC4899",
+    primaryHover: "#DB2777",
+    secondary: "#FBCFE8",
+    bgLight: "#FDF2F8",
     surfaceLight: "#FFFFFF"
   },
   {
-    id: "slate",
-    name: "Slate Blue",
-    primary: "#50638F",
-    primaryHover: "#42537A",
-    secondary: "#DCD5F7",
-    bgLight: "#F1F0F6",
+    id: "ocean",
+    name: "Sky Cyan",
+    primary: "#0EA5E9",
+    primaryHover: "#0284C7",
+    secondary: "#BAE6FD",
+    bgLight: "#F0F9FF",
+    surfaceLight: "#FFFFFF"
+  },
+  {
+    id: "amber",
+    name: "Warm Amber",
+    primary: "#F59E0B",
+    primaryHover: "#D97706",
+    secondary: "#FDE68A",
+    bgLight: "#FFFBEB",
     surfaceLight: "#FFFFFF"
   }
 ];
@@ -62,21 +62,21 @@ export const PRESET_THEMES = [
 export const ThemeContext = createContext();
 
 export const ThemeProvider = ({ children }) => {
-  // 1. Dark vs Light Mode (defaults to dark Instagram mode)
+  // 1. Dark vs Light Mode (defaults to dark mode on MurMur Midnight Slate)
   const [theme, setTheme] = useState(() => {
     try {
-      const saved = localStorage.getItem("murmur-theme-mode-v2");
-      if (saved) return saved;
+      const saved = localStorage.getItem("murmur-theme-mode");
+      if (saved === "light" || saved === "dark") return saved;
       return "dark";
     } catch {
       return "dark";
     }
   });
 
-  // 2. Color Theme (defaults to Instagram Classic #0095F6)
+  // 2. Color Theme (defaults to Slate Blue #50638F, Lavender #DCD5F7, Cloud #F1F0F6, White #FFFFFF)
   const [activeTheme, setActiveTheme] = useState(() => {
     try {
-      const saved = localStorage.getItem("murmur-active-theme-v2");
+      const saved = localStorage.getItem("murmur-active-theme");
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed?.primary) return parsed;
@@ -87,7 +87,7 @@ export const ThemeProvider = ({ children }) => {
     }
   });
 
-  // Apply dark class and theme mode persistence + meta theme-color
+  // Apply dark class, theme-color meta tag, and theme mode persistence
   useEffect(() => {
     const root = document.documentElement;
     if (theme === "dark") {
@@ -97,14 +97,14 @@ export const ThemeProvider = ({ children }) => {
     }
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute("content", theme === "dark" ? "#000000" : "#FFFFFF");
+      metaTheme.setAttribute("content", theme === "dark" ? "#171923" : activeTheme.primary);
     }
     try {
-      localStorage.setItem("murmur-theme-mode-v2", theme);
+      localStorage.setItem("murmur-theme-mode", theme);
     } catch (e) {
       console.warn("Could not save theme mode", e);
     }
-  }, [theme]);
+  }, [theme, activeTheme.primary]);
 
   // Apply CSS custom variables whenever activeTheme changes
   useEffect(() => {
@@ -120,7 +120,7 @@ export const ThemeProvider = ({ children }) => {
     }
 
     try {
-      localStorage.setItem("murmur-active-theme-v2", JSON.stringify(activeTheme));
+      localStorage.setItem("murmur-active-theme", JSON.stringify(activeTheme));
     } catch (e) {
       console.warn("Could not save active theme", e);
     }
@@ -143,8 +143,8 @@ export const ThemeProvider = ({ children }) => {
       name: "Custom Theme",
       primary,
       primaryHover: primary,
-      secondary: secondary || "#E1306C",
-      bgLight: bgLight || "#FAFAFA",
+      secondary: secondary || "#DCD5F7",
+      bgLight: bgLight || "#F1F0F6",
       surfaceLight: "#FFFFFF"
     };
     setActiveTheme(newTheme);

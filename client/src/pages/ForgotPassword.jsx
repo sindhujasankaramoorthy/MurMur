@@ -2,7 +2,9 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  Lock,
+  Sparkles,
+  Mail,
+  ArrowRight,
   ArrowLeft,
   CheckCircle2,
   AlertCircle,
@@ -49,143 +51,142 @@ const ForgotPassword = () => {
   };
 
   return (
-    <div
-      className="min-h-[100dvh] w-full flex flex-col items-center justify-center p-4 bg-light-bg dark:bg-black text-light-main dark:text-white relative transition-colors duration-200 overflow-y-auto"
-      style={{
-        paddingTop: "max(16px, env(safe-area-inset-top, 16px))",
-        paddingBottom: "max(16px, env(safe-area-inset-bottom, 16px))"
-      }}
-    >
-      {/* Theme toggle */}
-      <div className="absolute top-4 right-4 z-20" style={{ top: "max(16px, env(safe-area-inset-top, 16px))" }}>
+    <div className="min-h-[100dvh] w-full flex items-center justify-center p-4 bg-light-bg dark:bg-dark-bg text-light-main dark:text-dark-main relative selection:bg-secondary selection:text-light-main transition-colors duration-300 overflow-x-hidden">
+      {/* Theme Toggle in Top Right */}
+      <div className="absolute top-6 right-6 z-20">
         <button
-          type="button"
           onClick={toggleTheme}
-          className="min-w-[40px] min-h-[40px] p-2.5 rounded-full bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626] text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white transition-colors"
+          className="p-3 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft hover:shadow-soft-md text-light-muted dark:text-dark-muted hover:text-primary transition-all flex items-center gap-2 text-xs font-semibold"
           title={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
-          aria-label={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
         >
-          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0095F6]" />}
+          {isDark ? (
+            <>
+              <Sun className="w-4 h-4 text-amber-400" />
+              <span className="hidden sm:inline">Light</span>
+            </>
+          ) : (
+            <>
+              <Moon className="w-4 h-4 text-primary" />
+              <span className="hidden sm:inline">Dark</span>
+            </>
+          )}
         </button>
       </div>
 
-      {/* Instagram two-card recovery stack */}
-      <div className="w-full max-w-[350px] space-y-3 relative z-10 my-auto">
-        <div className="bg-light-surface dark:bg-black sm:border border-light-border dark:border-[#262626] rounded-xl px-7 py-8 space-y-5">
-          {/* Instagram-style Lock Emblem + Heading */}
-          <div className="flex flex-col items-center text-center space-y-2.5">
-            <div className="w-16 h-16 rounded-full border-2 border-light-main dark:border-white flex items-center justify-center mb-1">
-              <Lock className="w-7 h-7 stroke-[1.75]" />
-            </div>
-            <h1 className="text-base font-bold text-light-main dark:text-white">
-              Trouble logging in?
+      {/* Decorative ambient gradients */}
+      <div className="absolute top-1/4 left-1/4 w-80 h-80 rounded-full bg-primary/10 dark:bg-primary/20 blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-secondary/30 dark:bg-secondary/15 blur-3xl pointer-events-none" />
+
+      {/* Card */}
+      <div className="w-full max-w-md bg-light-surface dark:bg-dark-surface rounded-3xl p-8 sm:p-10 border border-light-border dark:border-dark-border shadow-soft-lg relative z-10 space-y-6">
+        {/* Brand Header */}
+        <div className="text-center space-y-2.5">
+          <Link to="/login" className="inline-flex w-14 h-14 rounded-full overflow-hidden shadow-soft hover:scale-105 transition-transform">
+            <img src="/favicon.png" alt="murmur" className="w-full h-full object-cover" />
+          </Link>
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-light-main dark:text-dark-main">
+              Forgot Password?
             </h1>
-            <p className="text-xs text-light-muted dark:text-[#A8A8A8] leading-relaxed">
-              Enter your email address and we&apos;ll send you a link to get back into your account.
+            <p className="text-xs text-light-muted dark:text-dark-muted font-medium mt-1">
+              Enter your email address and we'll send you a recovery link
             </p>
           </div>
+        </div>
 
-          {/* Error Alert */}
-          {error && (
-            <div className="p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[#FF3040] text-xs font-medium flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 flex-shrink-0" />
-              <span>{error}</span>
+        {/* Error Alert */}
+        {error && (
+          <div className="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 text-xs font-semibold flex items-center gap-2 animate-in fade-in duration-200">
+            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Success State */}
+        {isSuccess ? (
+          <div className="text-center space-y-5 py-2 animate-in fade-in zoom-in-95 duration-200">
+            <div className="w-16 h-16 rounded-3xl bg-emerald-100 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto shadow-soft">
+              <CheckCircle2 className="w-8 h-8" />
             </div>
-          )}
 
-          {isSuccess ? (
-            <div className="text-center space-y-4 py-2">
-              <div className="w-14 h-14 rounded-full bg-emerald-500/15 text-[#1CD14F] flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-7 h-7" />
-              </div>
-
-              <div className="space-y-1.5">
-                <h3 className="text-sm font-bold text-light-main dark:text-white">
-                  Reset link sent
-                </h3>
-                <p className="text-xs text-light-muted dark:text-[#A8A8A8] leading-relaxed">
-                  {successMessage}
-                </p>
-              </div>
-
-              <div className="space-y-2.5 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIsSuccess(false);
-                    setEmail("");
-                  }}
-                  className="w-full py-2.5 px-4 rounded-lg bg-light-received dark:bg-[#262626] hover:opacity-90 text-xs font-semibold text-light-main dark:text-white transition-colors"
-                >
-                  Try a different email
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => navigate("/login")}
-                  className="w-full py-2.5 px-4 rounded-lg bg-[#0095F6] hover:bg-[#1877F2] text-white text-xs font-semibold transition-colors"
-                >
-                  Back to log in
-                </button>
-              </div>
+            <div className="space-y-2">
+              <h3 className="text-lg font-bold text-light-main dark:text-dark-main">
+                Reset Link Sent!
+              </h3>
+              <p className="text-xs text-light-muted dark:text-dark-muted leading-relaxed">
+                {successMessage}
+              </p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-3.5">
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => {
-                  setEmail(e.target.value);
-                  if (error) setError("");
-                }}
-                placeholder="Email address"
-                autoComplete="email"
-                required
-                className="w-full px-3.5 py-2.5 rounded-lg bg-light-bg dark:bg-[#121212] border border-light-border dark:border-[#363636] text-base md:text-sm text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] focus:outline-none focus:border-[#0095F6]"
-              />
 
+            <div className="space-y-3 pt-2">
               <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-2.5 px-4 rounded-lg bg-[#0095F6] hover:bg-[#1877F2] text-white text-sm font-semibold transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center"
+                type="button"
+                onClick={() => {
+                  setIsSuccess(false);
+                  setEmail("");
+                }}
+                className="w-full py-3 px-4 rounded-2xl border border-light-border dark:border-dark-border text-xs font-semibold text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-bg dark:hover:bg-dark-sidebar transition-colors"
               >
-                {isSubmitting ? (
-                  <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                ) : (
-                  "Send login link"
-                )}
+                Send to a different email
               </button>
 
-              <div className="flex items-center gap-3 my-2">
-                <div className="flex-1 h-px bg-light-border dark:bg-[#262626]" />
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-light-muted dark:text-[#A8A8A8]">
-                  OR
-                </span>
-                <div className="flex-1 h-px bg-light-border dark:bg-[#262626]" />
+              <button
+                type="button"
+                onClick={() => navigate("/login")}
+                className="w-full py-3 px-4 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-bold shadow-soft transition-all"
+              >
+                Return to Sign In
+              </button>
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label className="block text-xs font-bold uppercase tracking-wider text-light-muted dark:text-dark-muted mb-1.5">
+                Registered Email
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-light-muted dark:text-dark-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="alex.rivera@murmur.app"
+                  required
+                  className="w-full pl-11 pr-4 py-3 rounded-2xl bg-light-bg dark:bg-dark-sidebar border border-light-border dark:border-dark-border text-base md:text-sm text-light-main dark:text-dark-main placeholder:text-light-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all"
+                />
               </div>
+            </div>
 
-              <div className="text-center">
-                <Link
-                  to="/register"
-                  className="text-xs font-semibold text-light-main dark:text-white hover:opacity-80"
-                >
-                  Create new account
-                </Link>
-              </div>
-            </form>
-          )}
-        </div>
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3.5 px-4 rounded-2xl bg-primary hover:bg-primary-hover text-white text-sm font-bold shadow-soft transition-all transform active:scale-[0.98] flex items-center justify-center gap-2"
+            >
+              {isSubmitting ? (
+                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              ) : (
+                <>
+                  <span>Send Reset Link</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
 
-        {/* Bottom Back-to-login card (Instagram style) */}
-        <div className="bg-light-surface dark:bg-black sm:border border-light-border dark:border-[#262626] rounded-xl px-6 py-4 text-center">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0095F6] hover:underline"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to log in</span>
-          </Link>
-        </div>
+            <div className="pt-2 text-center">
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Sign In</span>
+              </Link>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );

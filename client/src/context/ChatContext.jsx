@@ -8,21 +8,21 @@ import { setActiveConvId } from "../utils/activeConv";
 export const ChatContext = createContext();
 
 export const PRESET_BUBBLE_COLORS = [
-  { id: "insta-gradient", name: "Insta Gradient", color: "linear-gradient(135deg, #5B51D8 0%, #833AB4 52%, #C13584 100%)" },
-  { id: "insta-blue",     name: "Direct Blue",    color: "#3797F0" },
-  { id: "violet",         name: "Electric Violet",color: "#7657F6" },
-  { id: "rose",           name: "Insta Berry",    color: "#E1306C" },
-  { id: "emerald",        name: "Fresh Mint",     color: "#10B981" },
-  { id: "amber",          name: "Sunset Gold",    color: "#F59E0B" },
-  { id: "default",        name: "Classic Slate",  color: "#50638F" }
+  { id: "default",  name: "Classic Slate",    color: "#50638F" },
+  { id: "indigo",   name: "Royal Indigo",     color: "#6366F1" },
+  { id: "violet",   name: "Electric Violet",  color: "#7657F6" },
+  { id: "rose",     name: "Soft Blush",       color: "#EC4899" },
+  { id: "emerald",  name: "Fresh Mint",       color: "#10B981" },
+  { id: "amber",    name: "Warm Amber",       color: "#F59E0B" },
+  { id: "cyan",     name: "Sky Cyan",         color: "#0EA5E9" }
 ];
 
 export const PRESET_WALLPAPERS = [
-  { id: "none",           name: "Pure Black",     bgClass: "bg-light-bg dark:bg-dark-bg",                                                                                                                                                                                       preview: "#000000" },
-  { id: "mesh-soft",      name: "Insta Dusk",     bgClass: "bg-gradient-to-br from-[#EAE6F8] via-[#F4F3FB] to-[#E3E8F8] dark:from-[#120D1D] dark:via-[#000000] dark:to-[#190D1C]",                                                                                             preview: "linear-gradient(135deg, #2D1B4E, #000000)" },
-  { id: "gradient-sunset", name: "Sunset Glow",   bgClass: "bg-gradient-to-tr from-[#FBE8E8] via-[#F6EEFA] to-[#E5ECF9] dark:from-[#26111B] dark:via-[#09090B] dark:to-[#101829]",                                                                                             preview: "linear-gradient(135deg, #3D1628, #101829)" },
-  { id: "dots-minimal",   name: "Subtle Grid",    bgClass: "bg-light-bg dark:bg-dark-bg bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#262626_1px,transparent_1px)] [background-size:16px_16px]",                                                   preview: "#000000 radial-gradient(#3F3F46 1px, transparent 1px) 0 0 / 12px 12px" },
-  { id: "dark-mesh",      name: "Midnight Flow",  bgClass: "bg-gradient-to-br from-[#121212] via-[#000000] to-[#1A1A2E]",                                                                                                                                                       preview: "linear-gradient(135deg, #121212, #1A1A2E)" }
+  { id: "none",           name: "Default Clean",   bgClass: "bg-light-bg dark:bg-dark-bg",                                                                                                                                                                                       preview: "#F1F0F6" },
+  { id: "mesh-soft",      name: "Soft Lavender",   bgClass: "bg-gradient-to-br from-[#EAE6F8] via-[#F4F3FB] to-[#E3E8F8] dark:from-[#1E2235] dark:via-[#191D2B] dark:to-[#22273D]",                                                                                             preview: "linear-gradient(135deg, #EAE6F8, #E3E8F8)" },
+  { id: "gradient-sunset", name: "Pastel Dusk",    bgClass: "bg-gradient-to-tr from-[#FBE8E8] via-[#F6EEFA] to-[#E5ECF9] dark:from-[#2B1F2D] dark:via-[#1C2030] dark:to-[#172535]",                                                                                             preview: "linear-gradient(135deg, #FBE8E8, #E5ECF9)" },
+  { id: "dots-minimal",   name: "Subtle Grid",     bgClass: "bg-light-bg dark:bg-dark-bg bg-[radial-gradient(#CBD5E1_1px,transparent_1px)] dark:bg-[radial-gradient(#334155_1px,transparent_1px)] [background-size:16px_16px]",                                                   preview: "#F1F0F6 radial-gradient(#94a3b8 1px, transparent 1px) 0 0 / 12px 12px" },
+  { id: "dark-mesh",      name: "Midnight Flow",   bgClass: "bg-gradient-to-br from-[#1C2237] via-[#161B29] to-[#252E4A]",                                                                                                                                                       preview: "linear-gradient(135deg, #1C2237, #252E4A)" }
 ];
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -189,14 +189,14 @@ export const ChatProvider = ({ children, initialUser }) => {
   // ── Chat theme customization (persisted) ─────────────────────────────────────
   const [chatCustomization, setChatCustomization] = useState(() => {
     try {
-      const saved = localStorage.getItem("murmur-chat-theme-v2");
-      return saved ? JSON.parse(saved) : { bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" };
-    } catch { return { bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" }; }
+      const saved = localStorage.getItem("murmur-chat-theme");
+      return saved ? JSON.parse(saved) : { bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" };
+    } catch { return { bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" }; }
   });
 
   // ── Persist localStorage (friends/theme) ─────────────────────────────────────
   useEffect(() => {
-    try { localStorage.setItem("murmur-chat-theme-v2", JSON.stringify(chatCustomization)); }
+    try { localStorage.setItem("murmur-chat-theme", JSON.stringify(chatCustomization)); }
     catch (e) { console.warn("Failed saving chat customization", e); }
   }, [chatCustomization]);
 
@@ -972,7 +972,7 @@ export const ChatProvider = ({ children, initialUser }) => {
   };
 
   const resetChatCustomization = () => {
-    setChatCustomization({ bubbleColor: defaultBubbleColor, wallpaperId: "none", customWallpaperUrl: "" });
+    setChatCustomization({ bubbleColor: "#50638F", wallpaperId: "none", customWallpaperUrl: "" });
   };
 
   // ── Live location ─────────────────────────────────────────────────────────────

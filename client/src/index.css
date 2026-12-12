@@ -3,87 +3,57 @@
 @tailwind utilities;
 
 :root {
-  color-scheme: light dark;
-
-  /* Instagram-inspired Light & Dark tokens */
-  --color-primary: #0095F6;
-  --color-primary-hover: #1877F2;
-  --color-secondary: #E1306C;
-  --color-secondary-soft: #FCE7F3;
-  --color-bg-light: #FAFAFA;
+  /* Slate Blue, Lavender, Cloud, White default theme */
+  --color-primary: #50638F;
+  --color-primary-hover: #42537A;
+  --color-secondary: #DCD5F7;
+  --color-secondary-soft: #EBE7FA;
+  --color-bg-light: #F1F0F6;
   --color-surface-light: #FFFFFF;
-  --color-received-light: #EFEFEF;
-  --color-main-light: #111111;
-  --color-muted-light: #737373;
-  --color-border-light: #DBDBDB;
+  --color-received-light: #EEEEF3;
+  --color-main-light: #292B35;
+  --color-muted-light: #858795;
+  --color-border-light: #E5E3ED;
 
-  /* Instagram OLED Dark mode palette */
-  --color-bg-dark: #000000;
-  --color-sidebar-dark: #000000;
-  --color-surface-dark: #121212;
-  --color-received-dark: #262626;
-  --color-main-dark: #F5F5F5;
-  --color-muted-dark: #A8A8A8;
-  --color-border-dark: #262626;
-}
-
-:root.dark {
-  color-scheme: dark;
-}
-
-:root:not(.dark) {
-  color-scheme: light;
+  /* Dark mode palette — lifted for readability */
+  --color-bg-dark: #1C2033;
+  --color-sidebar-dark: #232840;
+  --color-surface-dark: #2A3047;
+  --color-received-dark: #343D56;
+  --color-main-dark: #EEF0F8;
+  --color-muted-dark: #9EA5BF;
+  --color-border-dark: #3A4260;
 }
 
 @layer base {
-  html,
-  body {
-    height: 100%;
-    overscroll-behavior: none;
+  html {
+    overscroll-behavior-y: contain;
     -webkit-tap-highlight-color: transparent;
   }
-
   body {
     background-color: var(--color-bg-light);
     color: var(--color-main-light);
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    overscroll-behavior-y: contain;
   }
-
   .dark body {
     background-color: var(--color-bg-dark);
     color: var(--color-main-dark);
   }
-
-  button,
-  a,
-  [role="button"],
-  input,
-  textarea,
-  select {
+  button, a, input, textarea, [role="button"] {
     touch-action: manipulation;
   }
 }
 
-/* Instagram signature gradients & typography */
-.insta-gradient {
-  background: linear-gradient(45deg, #FEDA75 0%, #FA7E1E 25%, #D62976 50%, #962FBF 75%, #4F5BD5 100%);
+@keyframes heartPop {
+  0%   { opacity: 0; transform: scale(0.4); }
+  35%  { opacity: 1; transform: scale(1.25); }
+  70%  { opacity: 1; transform: scale(0.95); }
+  100% { opacity: 0; transform: scale(1.4); }
 }
 
-.insta-dm-gradient {
-  background: linear-gradient(135deg, #5B51D8 0%, #833AB4 52%, #C13584 100%);
-}
-
-.font-wordmark {
-  font-family: 'Grand Hotel', cursive, serif;
-}
-
-/* Hide scrollbars for horizontal story/notes tray */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
+.animate-heart-pop {
+  animation: heartPop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 /* Custom scrollbars for clean messaging aesthetic */
@@ -95,12 +65,12 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 .dark ::-webkit-scrollbar-thumb {
-  background: #262626;
+  background: #3A4260;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #52525b;
+  background: #94a3b8;
 }

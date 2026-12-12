@@ -462,8 +462,8 @@ const MessageInput = ({ conversationId }) => {
 
   return (
     <div
-      className="px-3 py-2.5 md:px-5 md:py-3 bg-light-surface dark:bg-black border-t border-light-border/60 dark:border-[#262626] relative flex-shrink-0"
-      style={{ paddingBottom: "max(10px, env(safe-area-inset-bottom, 10px))" }}
+      className="px-2 py-2 md:p-4 bg-light-surface dark:bg-dark-surface border-t border-light-border dark:border-dark-border relative flex-shrink-0"
+      style={{ paddingBottom: "max(8px, env(safe-area-inset-bottom, 8px))" }}
     >
       {/* Hidden file input */}
       <input
@@ -493,7 +493,7 @@ const MessageInput = ({ conversationId }) => {
 
       {/* Attachment Menu */}
       {showAttachMenu && (
-        <div className="absolute bottom-full left-3 mb-2 p-2 rounded-2xl bg-light-surface dark:bg-[#262626] border border-light-border dark:border-[#363636] shadow-soft-lg flex flex-col gap-1 w-48 animate-in fade-in slide-in-from-bottom-2 duration-150 z-20 text-xs font-semibold">
+        <div className="absolute bottom-full left-4 mb-2 p-2 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft-lg flex flex-col gap-1 w-48 animate-in fade-in slide-in-from-bottom-2 duration-150 z-20 text-xs font-semibold">
           <button
             type="button"
             onClick={() => triggerFileInput(ACCEPT_IMAGE)}
@@ -737,20 +737,20 @@ const MessageInput = ({ conversationId }) => {
           </button>
         </div>
       ) : (
-        <div className="flex items-end gap-1.5 px-2 py-1.5 rounded-[26px] bg-light-received dark:bg-[#121212] border border-light-border dark:border-[#363636]">
-          {/* Attachment Toggle (Instagram blue circle) */}
+        <div className="flex items-end gap-1 md:gap-2">
+          {/* Attachment Toggle */}
           <button
             type="button"
             onClick={() => { setShowAttachMenu(!showAttachMenu); setShowEmojis(false); }}
-            className={`w-9 h-9 rounded-full flex items-center justify-center transition-colors flex-shrink-0 ${
+            className={`p-2 md:p-2.5 rounded-xl transition-all active:scale-95 flex-shrink-0 ${
               showAttachMenu
-                ? "bg-white text-black"
-                : "bg-[#0095F6] hover:bg-[#1877F2] text-white"
+                ? "bg-primary text-white"
+                : "text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-bg dark:hover:bg-dark-bg"
             }`}
             title="Attach file, photo or video"
             aria-label="Attach media"
           >
-            <Paperclip className="w-4 h-4" />
+            <Paperclip className="w-5 h-5" />
           </button>
 
           {/* Emoji Toggle — desktop only (mobile uses system keyboard emoji) */}
@@ -758,13 +758,12 @@ const MessageInput = ({ conversationId }) => {
             ref={emojiButtonRef}
             type="button"
             onClick={() => { setShowEmojis(!showEmojis); setShowAttachMenu(false); }}
-            className={`hidden md:flex w-9 h-9 rounded-full items-center justify-center transition-colors flex-shrink-0 ${
+            className={`hidden md:flex p-2.5 rounded-xl transition-colors flex-shrink-0 ${
               showEmojis
-                ? "bg-[#0095F6] text-white"
-                : "text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white"
+                ? "bg-primary text-white"
+                : "text-light-muted dark:text-dark-muted hover:text-light-main dark:hover:text-dark-main hover:bg-light-bg dark:hover:bg-dark-bg"
             }`}
             title="Choose emoji"
-            aria-label="Choose emoji"
           >
             <Smile className="w-5 h-5" />
           </button>
@@ -777,48 +776,38 @@ const MessageInput = ({ conversationId }) => {
             onKeyDown={handleKeyDown}
             placeholder={pendingFile ? "Add a caption…" : "Message…"}
             rows={1}
-            className="flex-1 py-2 px-2 bg-transparent text-[15px] md:text-sm text-light-main dark:text-white placeholder:text-light-muted dark:placeholder:text-[#8E8E8E] focus:outline-none resize-none overflow-hidden leading-snug self-center"
-            style={{ minHeight: "36px", maxHeight: "120px" }}
+            className="flex-1 py-2.5 px-3 md:px-4 rounded-2xl bg-light-bg dark:bg-dark-bg border border-light-border/60 dark:border-dark-border/60 text-base md:text-sm text-light-main dark:text-dark-main placeholder:text-light-muted dark:placeholder:text-dark-muted focus:outline-none focus:ring-2 focus:ring-primary/40 focus:border-primary transition-all resize-none overflow-hidden leading-relaxed"
+            style={{ minHeight: "42px", maxHeight: "120px" }}
           />
 
-          {/* Quick Image + Voice Record Buttons when no text typed */}
-          {!pendingFile && !pendingVoice && !text.trim() && (
-            <>
-              <button
-                type="button"
-                onClick={startRecording}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-light-main dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex-shrink-0"
-                title="Record Voice Note"
-                aria-label="Record Voice Note"
-              >
-                <Mic className="w-5 h-5" strokeWidth={1.9} />
-              </button>
-              <button
-                type="button"
-                onClick={() => triggerFileInput(ACCEPT_IMAGE)}
-                className="w-9 h-9 rounded-full flex items-center justify-center text-light-main dark:text-white hover:bg-black/5 dark:hover:bg-white/10 transition-colors flex-shrink-0"
-                title="Send Photo"
-                aria-label="Send Photo"
-              >
-                <ImageIcon className="w-5 h-5" strokeWidth={1.9} />
-              </button>
-            </>
-          )}
-
-          {/* Send Button (Instagram Direct style) */}
-          {canSend && (
+          {/* Voice Record Button */}
+          {!pendingFile && !pendingVoice && (
             <button
               type="button"
-              onClick={pendingVoice ? sendVoiceMessage : handleSubmit}
-              disabled={!canSend}
-              className="px-3.5 h-9 rounded-full bg-[#0095F6] hover:bg-[#1877F2] text-white text-xs font-bold transition-all active:scale-95 flex items-center justify-center flex-shrink-0 gap-1"
-              title="Send Message"
+              onClick={startRecording}
+              className="p-2 md:p-2.5 rounded-xl text-light-muted dark:text-dark-muted hover:text-primary dark:hover:text-secondary hover:bg-light-bg dark:hover:bg-dark-bg transition-colors flex-shrink-0"
+              title="Record Voice Note"
             >
-              {uploading
-                ? <Loader2 className="w-4 h-4 animate-spin" />
-                : <><span>Send</span><Send className="w-3.5 h-3.5" /></>}
+              <Mic className="w-5 h-5" />
             </button>
           )}
+
+          {/* Send Button */}
+          <button
+            type="button"
+            onClick={pendingVoice ? sendVoiceMessage : handleSubmit}
+            disabled={!canSend}
+            className={`p-2 md:p-2.5 rounded-xl transition-all shadow-soft flex items-center justify-center flex-shrink-0 ${
+              canSend
+                ? "bg-primary text-white hover:bg-primary-hover transform active:scale-95"
+                : "bg-light-border dark:bg-dark-border text-light-muted dark:text-dark-muted cursor-not-allowed"
+            }`}
+            title="Send Message"
+          >
+            {uploading
+              ? <Loader2 className="w-5 h-5 animate-spin" />
+              : <Send className="w-5 h-5" />}
+          </button>
         </div>
       )}
     </div>

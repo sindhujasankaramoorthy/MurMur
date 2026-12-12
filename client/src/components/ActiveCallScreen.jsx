@@ -120,7 +120,7 @@ const ActiveCallScreen = () => {
           className="absolute inset-0 w-full h-full object-cover bg-black"
         />
       ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-[#000000] via-[#121212] to-[#1C1C1E]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#1A1D2B] via-[#232840] to-[#2A3047]" />
       )}
 
       {/* Soft glow overlay */}

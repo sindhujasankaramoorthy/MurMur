@@ -159,19 +159,26 @@ const OTPVerification = ({ sessionToken, maskedEmail, expiresAt, displayName, on
   const isReady = filled === 6 && !locked && otpSecsLeft > 0;
 
   return (
-    <div className="min-h-[100dvh] w-full flex items-center justify-center p-4 bg-light-bg dark:bg-black text-light-main dark:text-white relative transition-colors duration-200">
+    <div className="min-h-screen w-full flex items-center justify-center p-4 bg-light-bg dark:bg-dark-bg text-light-main dark:text-dark-main relative transition-colors duration-300">
 
       {/* Theme toggle */}
-      <div className="absolute top-4 right-4 z-20">
+      <div className="absolute top-6 right-6 z-20">
         <button
           onClick={toggleTheme}
-          className="p-2.5 rounded-full bg-light-surface dark:bg-[#121212] border border-light-border dark:border-[#262626] text-light-muted dark:text-[#A8A8A8] hover:text-light-main dark:hover:text-white transition-all"
+          className="p-3 rounded-2xl bg-light-surface dark:bg-dark-surface border border-light-border dark:border-dark-border shadow-soft hover:shadow-soft-md text-light-muted dark:text-dark-muted hover:text-primary transition-all flex items-center gap-2 text-xs font-semibold"
         >
-          {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-[#0095F6]" />}
+          {isDark
+            ? <><Sun className="w-4 h-4 text-amber-400" /><span className="hidden sm:inline">Light</span></>
+            : <><Moon className="w-4 h-4 text-primary" /><span className="hidden sm:inline">Dark</span></>
+          }
         </button>
       </div>
 
-      <div className="w-full max-w-[350px] bg-light-surface dark:bg-black sm:border border-light-border dark:border-[#262626] rounded-xl p-7 relative z-10 space-y-6">
+      {/* Ambient glows */}
+      <div className="absolute top-1/4 left-1/4 w-80 h-80 rounded-full bg-primary/10 dark:bg-primary/20 blur-3xl pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-80 h-80 rounded-full bg-secondary/30 dark:bg-secondary/15 blur-3xl pointer-events-none" />
+
+      <div className="w-full max-w-sm bg-light-surface dark:bg-dark-surface rounded-3xl p-8 sm:p-10 border border-light-border dark:border-dark-border shadow-soft-lg relative z-10 space-y-6">
 
         {/* Back + header */}
         <div className="space-y-5">
